@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X, User, Calendar, Bookmark, LogOut, Shield } from 'lucide-react';
+import logo from '@/assets/logo.png';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -31,14 +32,8 @@ export function Navbar() {
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-lg gradient-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-display font-bold text-lg">ITM</span>
-            </div>
-            <div className="hidden sm:block">
-              <p className="font-display font-semibold text-foreground leading-tight">ITM SLS</p>
-              <p className="text-xs text-muted-foreground">Baroda University</p>
-            </div>
+          <Link to="/" className="flex items-center">
+            <img src={logo} alt="ITM SLS Baroda University" className="h-12 w-auto" />
           </Link>
 
           {/* Desktop Navigation */}
