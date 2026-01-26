@@ -1,0 +1,223 @@
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { Search, Check, X, Clock, Ticket } from 'lucide-react';
+import { format } from 'date-fns';
+import { Navigate } from 'react-router-dom';
+import { AdminLayout } from '@/components/admin/AdminLayout';
+import { useAdminRegistrations, useIsAdmin, useAdminEvents } from '@/hooks/useAdmin';
+import { useAuth } from '@/hooks/useAuth';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+const statusIcons = {
+  confirmed: Check,
+  cancelled: X,
+  pending: Clock,
+};
+
+const statusColors = {
+  confirmed: 'bg-green-500/20 text-green-400 border-green-500/30',
+  cancelled: 'bg-red-500/20 text-red-400 border-red-500/30',
+  pending: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+};
+
+export default function AdminRegistrations() {
+  const { user, isLoading: authLoading } = useAuth();
+  const { data: isAdmin, isLoading: roleLoading } = useIsAdmin();
+  const { data: events } = useAdminEvents();
+  const [search, setSearch] = useState('');
+  const [eventFilter, setEventFilter] = useState<string>('all');
+  
+  const { data: registrations, isLoading } = useAdminRegistrations(
+    eventFilter !== 'all' ? eventFilter : undefined
+  );
+
+  if (authLoading || roleLoading) {
+    return (
+      <AdminLayout title="Registrations">
+        <Skeleton className="h-12 w-full bg-white/5 mb-6" />
+        <div className="grid gap-4">
+          {[...Array(5)].map((_, i) => (
+            <Skeleton key={i} className="h-20 bg-white/5" />
+          ))}
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  if (!user || !isAdmin) {
+    return <Navigate to="/" replace />;
+  }
+
+  const filteredRegistrations = registrations?.filter(
+    (reg) =>
+      reg.attendee_name.toLowerCase().includes(search.toLowerCase()) ||
+      reg.attendee_email.toLowerCase().includes(search.toLowerCase()) ||
+      reg.ticket_code.toLowerCase().includes(search.toLowerCase())
+  ) || [];
+
+  const stats = {
+    total: registrations?.length || 0,
+    confirmed: registrations?.filter(r => r.status === 'confirmed').length || 0,
+    pending: registrations?.filter(r => r.status === 'pending').length || 0,
+    cancelled: registrations?.filter(r => r.status === 'cancelled').length || 0,
+  };
+
+  return (
+    <AdminLayout title="Registrations">
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div className="bg-white/5 backdrop-blur-xl rounded-xl border border-white/10 p-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-primary/20">
+              <Ticket className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-white/50 text-sm">Total</p>
+              <p className="text-white text-xl font-semibold">{stats.total}</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white/5 backdrop-blur-xl rounded-xl border border-white/10 p-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-green-500/20">
+              <Check className="w-5 h-5 text-green-400" />
+            </div>
+            <div>
+              <p className="text-white/50 text-sm">Confirmed</p>
+              <p className="text-white text-xl font-semibold">{stats.confirmed}</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white/5 backdrop-blur-xl rounded-xl border border-white/10 p-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-yellow-500/20">
+              <Clock className="w-5 h-5 text-yellow-400" />
+            </div>
+            <div>
+              <p className="text-white/50 text-sm">Pending</p>
+              <p className="text-white text-xl font-semibold">{stats.pending}</p>
+            </div>
+          </div>
+        </div>
+        <div className="bg-white/5 backdrop-blur-xl rounded-xl border border-white/10 p-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-red-500/20">
+              <X className="w-5 h-5 text-red-400" />
+            </div>
+            <div>
+              <p className="text-white/50 text-sm">Cancelled</p>
+              <p className="text-white text-xl font-semibold">{stats.cancelled}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-4 mb-6">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" />
+          <Input
+            placeholder="Search by name, email, or ticket code..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 bg-white/10 border-white/20 text-white placeholder:text-white/40"
+          />
+        </div>
+        <Select value={eventFilter} onValueChange={setEventFilter}>
+          <SelectTrigger className="w-full sm:w-64 bg-white/10 border-white/20 text-white">
+            <SelectValue placeholder="Filter by event" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Events</SelectItem>
+            {events?.map((event) => (
+              <SelectItem key={event.id} value={event.id}>
+                {event.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Registrations Table */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden"
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="text-left text-white/50 text-sm border-b border-white/10">
+                <th className="p-4 font-medium">Attendee</th>
+                <th className="p-4 font-medium">Event</th>
+                <th className="p-4 font-medium">Ticket Code</th>
+                <th className="p-4 font-medium">Amount</th>
+                <th className="p-4 font-medium">Registered</th>
+                <th className="p-4 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                [...Array(5)].map((_, i) => (
+                  <tr key={i}>
+                    <td colSpan={6} className="p-4">
+                      <Skeleton className="h-12 bg-white/5" />
+                    </td>
+                  </tr>
+                ))
+              ) : filteredRegistrations.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-8 text-center text-white/50">
+                    No registrations found
+                  </td>
+                </tr>
+              ) : (
+                filteredRegistrations.map((reg) => {
+                  const StatusIcon = statusIcons[reg.status];
+                  return (
+                    <tr key={reg.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+                      <td className="p-4">
+                        <div>
+                          <span className="text-white font-medium block">{reg.attendee_name}</span>
+                          <span className="text-white/40 text-sm">{reg.attendee_email}</span>
+                        </div>
+                      </td>
+                      <td className="p-4 text-white/60">
+                        {(reg as any).events?.title || 'Unknown Event'}
+                      </td>
+                      <td className="p-4">
+                        <code className="bg-white/10 px-2 py-1 rounded text-sm text-white/80">
+                          {reg.ticket_code}
+                        </code>
+                      </td>
+                      <td className="p-4 text-white/60">
+                        {reg.amount_paid ? `₹${reg.amount_paid}` : 'Free'}
+                      </td>
+                      <td className="p-4 text-white/60">
+                        {format(new Date(reg.created_at), 'MMM d, yyyy')}
+                      </td>
+                      <td className="p-4">
+                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${statusColors[reg.status]}`}>
+                          <StatusIcon className="w-3 h-3" />
+                          {reg.status.charAt(0).toUpperCase() + reg.status.slice(1)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </motion.div>
+    </AdminLayout>
+  );
+}

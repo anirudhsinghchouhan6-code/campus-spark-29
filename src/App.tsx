@@ -12,6 +12,11 @@ import MyRegistrations from "./pages/MyRegistrations";
 import Bookmarks from "./pages/Bookmarks";
 import About from "./pages/About";
 import NotFound from "./pages/NotFound";
+import AdminDashboard from "./pages/admin/Dashboard";
+import AdminEvents from "./pages/admin/Events";
+import AdminUsers from "./pages/admin/Users";
+import AdminRegistrations from "./pages/admin/Registrations";
+import AdminSettings from "./pages/admin/Settings";
 
 const queryClient = new QueryClient();
 
@@ -30,6 +35,12 @@ const App = () => (
             <Route path="/my-registrations" element={<MyRegistrations />} />
             <Route path="/bookmarks" element={<Bookmarks />} />
             <Route path="/about" element={<About />} />
+            {/* Admin Routes */}
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/events" element={<AdminEvents />} />
+            <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/registrations" element={<AdminRegistrations />} />
+            <Route path="/admin/settings" element={<AdminSettings />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
