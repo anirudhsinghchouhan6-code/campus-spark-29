@@ -15,6 +15,9 @@ import {
   Phone,
   Loader2,
   CheckCircle,
+  Copy,
+  Check,
+  X,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -73,6 +76,8 @@ export default function EventDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
   
   const { user, profile } = useAuth();
   const { data: event, isLoading, error } = useEvent(id!);
@@ -141,17 +146,22 @@ export default function EventDetail() {
     toggleBookmark({ eventId: event.id, isBookmarked: !!isBookmarked });
   };
 
-  const handleShare = async () => {
-    const url = window.location.href;
+  const shareUrl = window.location.href;
+
+  const handleCopyLink = async () => {
+    await navigator.clipboard.writeText(shareUrl);
+    setIsCopied(true);
+    toast.success('Link copied to clipboard!');
+    setTimeout(() => setIsCopied(false), 2000);
+  };
+
+  const handleNativeShare = async () => {
     if (navigator.share) {
       await navigator.share({
         title: event.title,
         text: event.short_description || event.description || '',
-        url,
+        url: shareUrl,
       });
-    } else {
-      await navigator.clipboard.writeText(url);
-      toast.success('Link copied to clipboard!');
     }
   };
 
@@ -213,14 +223,75 @@ export default function EventDetail() {
             >
               <Bookmark className={`w-5 h-5 ${isBookmarked ? 'fill-current' : ''}`} />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleShare}
-              className="bg-white/20 backdrop-blur-sm hover:bg-white/40 text-white h-10 w-10"
-            >
-              <Share2 className="w-5 h-5" />
-            </Button>
+            <Dialog open={isShareDialogOpen} onOpenChange={setIsShareDialogOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="bg-white/20 backdrop-blur-sm hover:bg-white/40 text-white h-10 w-10"
+                >
+                  <Share2 className="w-5 h-5" />
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Share Event</DialogTitle>
+                  <DialogDescription>
+                    Share "{event.title}" with friends and colleagues
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  {/* Share Link */}
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={shareUrl}
+                      readOnly
+                      className="flex-1 bg-muted text-sm"
+                    />
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={handleCopyLink}
+                      className="shrink-0"
+                    >
+                      {isCopied ? (
+                        <Check className="w-4 h-4 text-primary" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </Button>
+                  </div>
+
+                  {/* Share Options */}
+                  <div className="flex flex-wrap gap-2">
+                    {navigator.share && (
+                      <Button
+                        variant="outline"
+                        onClick={handleNativeShare}
+                        className="flex-1"
+                      >
+                        <Share2 className="w-4 h-4 mr-2" />
+                        Share
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Check out ${event.title}: ${shareUrl}`)}`, '_blank')}
+                      className="flex-1"
+                    >
+                      WhatsApp
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out ${event.title}`)}&url=${encodeURIComponent(shareUrl)}`, '_blank')}
+                      className="flex-1"
+                    >
+                      Twitter
+                    </Button>
+                  </div>
+                </div>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
 
