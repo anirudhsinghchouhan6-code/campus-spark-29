@@ -45,6 +45,7 @@ import { toast } from 'sonner';
 import eventCultural from '@/assets/event-cultural.jpg';
 import eventTechnical from '@/assets/event-technical.jpg';
 import eventSports from '@/assets/event-sports.jpg';
+import paymentQrWishband from '@/assets/payment-qr-wishband.jpg';
 
 const categoryImages: Record<string, string> = {
   Cultural: eventCultural,
@@ -535,6 +536,56 @@ export default function EventDetail() {
                                 <p className="text-sm text-destructive mt-1">{form.formState.errors.enrollmentNumber.message}</p>
                               )}
                             </div>
+
+                            {/* Payment Section for Paid Events */}
+                            {event.price > 0 && (
+                              <div className="pt-4 border-t border-border space-y-4">
+                                <div className="bg-primary/5 rounded-xl p-4 border border-primary/20">
+                                  <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+                                    <IndianRupee className="w-5 h-5 text-primary" />
+                                    Payment Required: ₹{event.price}
+                                  </h3>
+                                  <p className="text-sm text-muted-foreground mb-4">
+                                    Scan the QR code below or use UPI ID to complete payment before registration.
+                                  </p>
+                                  
+                                  {/* QR Code */}
+                                  <div className="bg-white rounded-lg p-3 inline-block mx-auto w-full text-center">
+                                    <img 
+                                      src={paymentQrWishband} 
+                                      alt="Payment QR Code" 
+                                      className="w-48 h-48 mx-auto object-contain rounded"
+                                    />
+                                  </div>
+                                  
+                                  {/* UPI ID */}
+                                  <div className="mt-4 bg-muted/50 rounded-lg p-3">
+                                    <p className="text-xs text-muted-foreground mb-1">Or pay using UPI ID:</p>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <code className="text-sm font-mono text-foreground break-all">
+                                        Karanveersinghparihar2005@okicic
+                                      </code>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="shrink-0 h-8 w-8"
+                                        onClick={() => {
+                                          navigator.clipboard.writeText('Karanveersinghparihar2005@okicic');
+                                          toast.success('UPI ID copied!');
+                                        }}
+                                      >
+                                        <Copy className="w-4 h-4" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                  
+                                  <p className="text-xs text-muted-foreground mt-3 text-center">
+                                    📝 After payment, click "Confirm Registration" below
+                                  </p>
+                                </div>
+                              </div>
+                            )}
 
                             <div className="flex items-center justify-between pt-4 border-t border-border">
                               <div>
