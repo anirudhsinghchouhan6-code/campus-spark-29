@@ -17,7 +17,7 @@ import {
   CheckCircle,
   Copy,
   Check,
-  X,
+  CreditCard,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -40,12 +40,12 @@ import { useEvent, useEventRegistrationCount, useRegisterForEvent } from '@/hook
 import { useAuth } from '@/hooks/useAuth';
 import { useIsBookmarked, useToggleBookmark } from '@/hooks/useBookmarks';
 import { useUserEventRegistration } from '@/hooks/useRegistrations';
+import { useRazorpayPayment } from '@/hooks/usePayments';
 import { toast } from 'sonner';
 
 import eventCultural from '@/assets/event-cultural.jpg';
 import eventTechnical from '@/assets/event-technical.jpg';
 import eventSports from '@/assets/event-sports.jpg';
-import paymentQrWishband from '@/assets/payment-qr-wishband.jpg';
 
 const categoryImages: Record<string, string> = {
   Cultural: eventCultural,
@@ -79,6 +79,7 @@ export default function EventDetail() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
+  const [isPaymentProcessing, setIsPaymentProcessing] = useState(false);
   
   const { user, profile } = useAuth();
   const { data: event, isLoading, error } = useEvent(id!);
@@ -87,6 +88,7 @@ export default function EventDetail() {
   const { data: isBookmarked } = useIsBookmarked(id!);
   const { mutate: toggleBookmark, isPending: isBookmarking } = useToggleBookmark();
   const { mutate: register, isPending: isRegistering } = useRegisterForEvent();
+  const { initiatePayment, isLoading: isPaymentLoading } = useRazorpayPayment();
 
   const form = useForm<RegistrationFormData>({
     resolver: zodResolver(registrationSchema),
@@ -166,27 +168,56 @@ export default function EventDetail() {
     }
   };
 
-  const handleRegister = (data: RegistrationFormData) => {
+  const handleRegister = async (data: RegistrationFormData) => {
     if (!user) {
       toast.error('Please sign in to register');
       navigate('/auth');
       return;
     }
 
-    register(
-      {
-        eventId: event.id,
-        attendeeName: data.attendeeName,
-        attendeeEmail: data.attendeeEmail,
-        enrollmentNumber: data.enrollmentNumber || undefined,
-      },
-      {
-        onSuccess: () => {
-          setIsDialogOpen(false);
-          form.reset();
-        },
+    // For paid events, use Razorpay
+    if (event.price > 0) {
+      setIsPaymentProcessing(true);
+      try {
+        await initiatePayment({
+          amount: event.price,
+          eventId: event.id,
+          eventTitle: event.title,
+          attendeeName: data.attendeeName,
+          attendeeEmail: data.attendeeEmail,
+          enrollmentNumber: data.enrollmentNumber || undefined,
+          bookingType: 'event',
+          onSuccess: () => {
+            setIsDialogOpen(false);
+            form.reset();
+            setIsPaymentProcessing(false);
+          },
+          onCancel: () => {
+            setIsPaymentProcessing(false);
+            toast.info('Payment cancelled');
+          },
+        });
+      } catch (error) {
+        setIsPaymentProcessing(false);
+        toast.error(error instanceof Error ? error.message : 'Payment failed');
       }
-    );
+    } else {
+      // For free events, register directly
+      register(
+        {
+          eventId: event.id,
+          attendeeName: data.attendeeName,
+          attendeeEmail: data.attendeeEmail,
+          enrollmentNumber: data.enrollmentNumber || undefined,
+        },
+        {
+          onSuccess: () => {
+            setIsDialogOpen(false);
+            form.reset();
+          },
+        }
+      );
+    }
   };
 
   return (
@@ -537,52 +568,35 @@ export default function EventDetail() {
                               )}
                             </div>
 
-                            {/* Payment Section for Paid Events */}
+                            {/* Payment Info for Paid Events */}
                             {event.price > 0 && (
                               <div className="pt-4 border-t border-border space-y-4">
                                 <div className="bg-primary/5 rounded-xl p-4 border border-primary/20">
                                   <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
-                                    <IndianRupee className="w-5 h-5 text-primary" />
-                                    Payment Required: ₹{event.price}
+                                    <CreditCard className="w-5 h-5 text-primary" />
+                                    Secure Payment: ₹{event.price}
                                   </h3>
-                                  <p className="text-sm text-muted-foreground mb-4">
-                                    Scan the QR code below or use UPI ID to complete payment before registration.
+                                  <p className="text-sm text-muted-foreground mb-3">
+                                    Pay securely via Razorpay using:
                                   </p>
-                                  
-                                  {/* QR Code */}
-                                  <div className="bg-white rounded-lg p-3 inline-block mx-auto w-full text-center">
-                                    <img 
-                                      src={paymentQrWishband} 
-                                      alt="Payment QR Code" 
-                                      className="w-48 h-48 mx-auto object-contain rounded"
-                                    />
-                                  </div>
-                                  
-                                  {/* UPI ID */}
-                                  <div className="mt-4 bg-muted/50 rounded-lg p-3">
-                                    <p className="text-xs text-muted-foreground mb-1">Or pay using UPI ID:</p>
-                                    <div className="flex items-center justify-between gap-2">
-                                      <code className="text-sm font-mono text-foreground break-all">
-                                        Karanveersinghparihar2005@okicic
-                                      </code>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="shrink-0 h-8 w-8"
-                                        onClick={() => {
-                                          navigator.clipboard.writeText('Karanveersinghparihar2005@okicic');
-                                          toast.success('UPI ID copied!');
-                                        }}
-                                      >
-                                        <Copy className="w-4 h-4" />
-                                      </Button>
+                                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                                    <div className="flex items-center gap-1.5">
+                                      <Check className="w-3.5 h-3.5 text-primary" />
+                                      UPI (GPay, PhonePe, Paytm)
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <Check className="w-3.5 h-3.5 text-primary" />
+                                      Debit/Credit Cards
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <Check className="w-3.5 h-3.5 text-primary" />
+                                      Net Banking
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <Check className="w-3.5 h-3.5 text-primary" />
+                                      Wallets
                                     </div>
                                   </div>
-                                  
-                                  <p className="text-xs text-muted-foreground mt-3 text-center">
-                                    📝 After payment, click "Confirm Registration" below
-                                  </p>
                                 </div>
                               </div>
                             )}
@@ -601,14 +615,18 @@ export default function EventDetail() {
                                   )}
                                 </p>
                               </div>
-                              <Button type="submit" className="gradient-primary border-0" disabled={isRegistering}>
-                                {isRegistering ? (
+                              <Button 
+                                type="submit" 
+                                className="gradient-primary border-0" 
+                                disabled={isRegistering || isPaymentProcessing || isPaymentLoading}
+                              >
+                                {isRegistering || isPaymentProcessing || isPaymentLoading ? (
                                   <>
                                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                                    Registering...
+                                    {event.price > 0 ? 'Processing...' : 'Registering...'}
                                   </>
                                 ) : (
-                                  'Confirm Registration'
+                                  event.price > 0 ? 'Pay & Register' : 'Confirm Registration'
                                 )}
                               </Button>
                             </div>
