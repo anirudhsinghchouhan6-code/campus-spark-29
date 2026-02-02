@@ -12,6 +12,9 @@ import {
   X,
   ChevronRight,
   Home,
+  QrCode,
+  Tag,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -24,6 +27,9 @@ const navItems = [
   { href: '/admin/events', label: 'Events', icon: Calendar },
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/registrations', label: 'Registrations', icon: Ticket },
+  { href: '/admin/check-in', label: 'Check-In', icon: QrCode },
+  { href: '/admin/coupons', label: 'Coupons', icon: Tag },
+  { href: '/admin/questions', label: 'Questions', icon: HelpCircle },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 

@@ -17,6 +17,9 @@ import AdminEvents from "./pages/admin/Events";
 import AdminUsers from "./pages/admin/Users";
 import AdminRegistrations from "./pages/admin/Registrations";
 import AdminSettings from "./pages/admin/Settings";
+import AdminCheckIn from "./pages/admin/CheckIn";
+import AdminCoupons from "./pages/admin/Coupons";
+import AdminQuestions from "./pages/admin/Questions";
 
 const queryClient = new QueryClient();
 
@@ -40,6 +43,9 @@ const App = () => (
             <Route path="/admin/events" element={<AdminEvents />} />
             <Route path="/admin/users" element={<AdminUsers />} />
             <Route path="/admin/registrations" element={<AdminRegistrations />} />
+            <Route path="/admin/check-in" element={<AdminCheckIn />} />
+            <Route path="/admin/coupons" element={<AdminCoupons />} />
+            <Route path="/admin/questions" element={<AdminQuestions />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
