@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { format } from 'date-fns';
@@ -18,6 +18,7 @@ import {
   Copy,
   Check,
   CreditCard,
+  Tag,
 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -28,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -36,11 +38,22 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useEvent, useEventRegistrationCount, useRegisterForEvent } from '@/hooks/useEvents';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsBookmarked, useToggleBookmark } from '@/hooks/useBookmarks';
 import { useUserEventRegistration } from '@/hooks/useRegistrations';
 import { useRazorpayPayment } from '@/hooks/usePayments';
+import { useValidateCoupon } from '@/hooks/useCoupons';
+import { useRegistrationQuestions, useSaveAnswers } from '@/hooks/useRegistrationQuestions';
 import { toast } from 'sonner';
 
 import eventCultural from '@/assets/event-cultural.jpg';
@@ -80,6 +93,9 @@ export default function EventDetail() {
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [isPaymentProcessing, setIsPaymentProcessing] = useState(false);
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ discount: number; finalAmount: number; code: string } | null>(null);
+  const [questionAnswers, setQuestionAnswers] = useState<Record<string, string>>({});
   
   const { user, profile } = useAuth();
   const { data: event, isLoading, error } = useEvent(id!);
@@ -89,6 +105,9 @@ export default function EventDetail() {
   const { mutate: toggleBookmark, isPending: isBookmarking } = useToggleBookmark();
   const { mutate: register, isPending: isRegistering } = useRegisterForEvent();
   const { initiatePayment, isLoading: isPaymentLoading } = useRazorpayPayment();
+  const { mutate: validateCoupon, isPending: isValidatingCoupon } = useValidateCoupon();
+  const { data: questions } = useRegistrationQuestions(id);
+  const { mutate: saveAnswers } = useSaveAnswers();
 
   const form = useForm<RegistrationFormData>({
     resolver: zodResolver(registrationSchema),
@@ -168,6 +187,29 @@ export default function EventDetail() {
     }
   };
 
+  const handleApplyCoupon = () => {
+    if (!couponCode.trim() || !event) return;
+    
+    validateCoupon(
+      { code: couponCode, eventId: event.id, amount: event.price },
+      {
+        onSuccess: (result) => {
+          setAppliedCoupon({
+            discount: result.discount,
+            finalAmount: result.finalAmount,
+            code: result.coupon.code,
+          });
+          toast.success(`Coupon applied! You save ₹${result.discount}`);
+        },
+      }
+    );
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode('');
+  };
+
   const handleRegister = async (data: RegistrationFormData) => {
     if (!user) {
       toast.error('Please sign in to register');
@@ -175,21 +217,43 @@ export default function EventDetail() {
       return;
     }
 
+    // Validate required questions
+    const requiredQuestions = questions?.filter(q => q.is_required) || [];
+    for (const q of requiredQuestions) {
+      if (!questionAnswers[q.id]?.trim()) {
+        toast.error(`Please answer: ${q.question}`);
+        return;
+      }
+    }
+
+    const finalAmount = appliedCoupon ? appliedCoupon.finalAmount : event.price;
+
     // For paid events, use Razorpay
-    if (event.price > 0) {
+    if (finalAmount > 0) {
       setIsPaymentProcessing(true);
       try {
         await initiatePayment({
-          amount: event.price,
+          amount: finalAmount,
           eventId: event.id,
           eventTitle: event.title,
           attendeeName: data.attendeeName,
           attendeeEmail: data.attendeeEmail,
           enrollmentNumber: data.enrollmentNumber || undefined,
           bookingType: 'event',
-          onSuccess: () => {
+          onSuccess: (registration) => {
+            // Save question answers if there's a registration ID
+            if (registration?.id && Object.keys(questionAnswers).length > 0) {
+              const answers = Object.entries(questionAnswers).map(([question_id, answer]) => ({
+                question_id,
+                answer,
+              }));
+              saveAnswers({ registrationId: registration.id, answers });
+            }
             setIsDialogOpen(false);
             form.reset();
+            setAppliedCoupon(null);
+            setCouponCode('');
+            setQuestionAnswers({});
             setIsPaymentProcessing(false);
           },
           onCancel: () => {
@@ -211,9 +275,18 @@ export default function EventDetail() {
           enrollmentNumber: data.enrollmentNumber || undefined,
         },
         {
-          onSuccess: () => {
+          onSuccess: (registration) => {
+            // Save question answers
+            if (registration && Object.keys(questionAnswers).length > 0) {
+              const answers = Object.entries(questionAnswers).map(([question_id, answer]) => ({
+                question_id,
+                answer,
+              }));
+              saveAnswers({ registrationId: registration.id, answers });
+            }
             setIsDialogOpen(false);
             form.reset();
+            setQuestionAnswers({});
           },
         }
       );
@@ -529,7 +602,7 @@ export default function EventDetail() {
                             </Link>
                           </div>
                         ) : (
-                          <form onSubmit={form.handleSubmit(handleRegister)} className="space-y-4">
+                          <form onSubmit={form.handleSubmit(handleRegister)} className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                             <div>
                               <Label htmlFor="attendeeName">Full Name</Label>
                               <Input
@@ -556,7 +629,7 @@ export default function EventDetail() {
                             </div>
 
                             <div>
-                              <Label htmlFor="enrollmentNumber">Enrollment Number (Optional)</Label>
+                              <Label htmlFor="enrollmentNumber">Roll/Enrollment Number</Label>
                               <Input
                                 id="enrollmentNumber"
                                 placeholder="e.g., 25A21011"
@@ -566,7 +639,99 @@ export default function EventDetail() {
                               {form.formState.errors.enrollmentNumber && (
                                 <p className="text-sm text-destructive mt-1">{form.formState.errors.enrollmentNumber.message}</p>
                               )}
+                              <p className="text-xs text-muted-foreground mt-1">Format: 25X21011 (Year + Letter + 5 digits)</p>
                             </div>
+
+                            {/* Registration Questions */}
+                            {questions && questions.length > 0 && (
+                              <div className="pt-4 border-t border-border space-y-4">
+                                <h4 className="font-medium text-foreground">Additional Information</h4>
+                                {questions.map((q) => (
+                                  <div key={q.id}>
+                                    <Label className="flex items-center gap-1">
+                                      {q.question}
+                                      {q.is_required && <span className="text-destructive">*</span>}
+                                    </Label>
+                                    
+                                    {q.question_type === 'text' && (
+                                      <Input
+                                        value={questionAnswers[q.id] || ''}
+                                        onChange={(e) => setQuestionAnswers({ ...questionAnswers, [q.id]: e.target.value })}
+                                        className="mt-1.5"
+                                        required={q.is_required}
+                                      />
+                                    )}
+                                    
+                                    {q.question_type === 'textarea' && (
+                                      <Textarea
+                                        value={questionAnswers[q.id] || ''}
+                                        onChange={(e) => setQuestionAnswers({ ...questionAnswers, [q.id]: e.target.value })}
+                                        className="mt-1.5"
+                                        required={q.is_required}
+                                      />
+                                    )}
+                                    
+                                    {q.question_type === 'select' && (
+                                      <Select
+                                        value={questionAnswers[q.id] || ''}
+                                        onValueChange={(value) => setQuestionAnswers({ ...questionAnswers, [q.id]: value })}
+                                      >
+                                        <SelectTrigger className="mt-1.5">
+                                          <SelectValue placeholder="Select an option" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {q.options.map((opt) => (
+                                            <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    )}
+                                    
+                                    {q.question_type === 'radio' && (
+                                      <RadioGroup
+                                        value={questionAnswers[q.id] || ''}
+                                        onValueChange={(value) => setQuestionAnswers({ ...questionAnswers, [q.id]: value })}
+                                        className="mt-2"
+                                      >
+                                        {q.options.map((opt) => (
+                                          <div key={opt} className="flex items-center gap-2">
+                                            <RadioGroupItem value={opt} id={`${q.id}-${opt}`} />
+                                            <Label htmlFor={`${q.id}-${opt}`} className="font-normal">{opt}</Label>
+                                          </div>
+                                        ))}
+                                      </RadioGroup>
+                                    )}
+                                    
+                                    {q.question_type === 'checkbox' && (
+                                      <div className="mt-2 space-y-2">
+                                        {q.options.map((opt) => {
+                                          const current = questionAnswers[q.id] || '';
+                                          const values = current ? current.split(',') : [];
+                                          const isChecked = values.includes(opt);
+                                          
+                                          return (
+                                            <div key={opt} className="flex items-center gap-2">
+                                              <Checkbox
+                                                id={`${q.id}-${opt}`}
+                                                checked={isChecked}
+                                                onCheckedChange={(checked) => {
+                                                  if (checked) {
+                                                    setQuestionAnswers({ ...questionAnswers, [q.id]: [...values, opt].join(',') });
+                                                  } else {
+                                                    setQuestionAnswers({ ...questionAnswers, [q.id]: values.filter(v => v !== opt).join(',') });
+                                                  }
+                                                }}
+                                              />
+                                              <Label htmlFor={`${q.id}-${opt}`} className="font-normal">{opt}</Label>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
 
                             {/* Payment Info for Paid Events */}
                             {event.price > 0 && (
@@ -574,7 +739,7 @@ export default function EventDetail() {
                                 <div className="bg-primary/5 rounded-xl p-4 border border-primary/20">
                                   <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
                                     <CreditCard className="w-5 h-5 text-primary" />
-                                    Secure Payment: ₹{event.price}
+                                    Secure Payment
                                   </h3>
                                   <p className="text-sm text-muted-foreground mb-3">
                                     Pay securely via Razorpay using:
@@ -598,22 +763,73 @@ export default function EventDetail() {
                                     </div>
                                   </div>
                                 </div>
+
+                                {/* Coupon Code Input */}
+                                <div>
+                                  <Label className="flex items-center gap-2">
+                                    <Tag className="w-4 h-4" />
+                                    Have a coupon code?
+                                  </Label>
+                                  {appliedCoupon ? (
+                                    <div className="mt-2 flex items-center justify-between bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2">
+                                      <div className="flex items-center gap-2">
+                                        <Check className="w-4 h-4 text-green-500" />
+                                        <span className="font-medium text-green-600">{appliedCoupon.code}</span>
+                                        <span className="text-sm text-muted-foreground">(-₹{appliedCoupon.discount})</span>
+                                      </div>
+                                      <Button 
+                                        type="button" 
+                                        variant="ghost" 
+                                        size="sm"
+                                        onClick={handleRemoveCoupon}
+                                        className="text-muted-foreground hover:text-foreground"
+                                      >
+                                        Remove
+                                      </Button>
+                                    </div>
+                                  ) : (
+                                    <div className="mt-1.5 flex gap-2">
+                                      <Input
+                                        value={couponCode}
+                                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                                        placeholder="Enter coupon code"
+                                        className="flex-1"
+                                      />
+                                      <Button 
+                                        type="button" 
+                                        variant="outline" 
+                                        onClick={handleApplyCoupon}
+                                        disabled={!couponCode.trim() || isValidatingCoupon}
+                                      >
+                                        {isValidatingCoupon ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Apply'}
+                                      </Button>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
                             )}
 
                             <div className="flex items-center justify-between pt-4 border-t border-border">
                               <div>
                                 <p className="text-sm text-muted-foreground">Total Amount</p>
-                                <p className="font-semibold text-foreground flex items-center gap-1">
+                                <div className="flex items-center gap-2">
                                   {event.price > 0 ? (
                                     <>
-                                      <IndianRupee className="w-4 h-4" />
-                                      {event.price}
+                                      {appliedCoupon && (
+                                        <span className="text-sm text-muted-foreground line-through flex items-center">
+                                          <IndianRupee className="w-3 h-3" />
+                                          {event.price}
+                                        </span>
+                                      )}
+                                      <p className="font-semibold text-foreground flex items-center gap-1">
+                                        <IndianRupee className="w-4 h-4" />
+                                        {appliedCoupon ? appliedCoupon.finalAmount : event.price}
+                                      </p>
                                     </>
                                   ) : (
-                                    'Free'
+                                    <p className="font-semibold text-foreground">Free</p>
                                   )}
-                                </p>
+                                </div>
                               </div>
                               <Button 
                                 type="submit" 
@@ -626,7 +842,7 @@ export default function EventDetail() {
                                     {event.price > 0 ? 'Processing...' : 'Registering...'}
                                   </>
                                 ) : (
-                                  event.price > 0 ? 'Pay & Register' : 'Confirm Registration'
+                                  (event.price > 0 && (!appliedCoupon || appliedCoupon.finalAmount > 0)) ? 'Pay & Register' : 'Confirm Registration'
                                 )}
                               </Button>
                             </div>
