@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -86,5 +86,27 @@ export function useCheckInByTicketCode() {
     onError: (error: Error) => {
       toast.error(error.message);
     },
+  });
+}
+
+export function useRecentCheckIns(limit: number = 10) {
+  return useQuery({
+    queryKey: ['admin', 'recent-check-ins', limit],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('event_registrations')
+        .select('id, attendee_name, attendee_email, ticket_code, checked_in_at, events(title)')
+        .eq('checked_in', true)
+        .not('checked_in_at', 'is', null)
+        .order('checked_in_at', { ascending: false })
+        .limit(limit);
+
+      if (error) throw error;
+      return data.map(r => ({
+        ...r,
+        event_title: (r.events as any)?.title || 'Unknown Event',
+      }));
+    },
+    refetchInterval: 10000, // Auto-refresh every 10 seconds
   });
 }
