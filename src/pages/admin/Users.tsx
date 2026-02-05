@@ -1,15 +1,33 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Shield, User, Crown } from 'lucide-react';
+import { Search, Shield, User, Crown, Trash2, UserPlus } from 'lucide-react';
 import { format } from 'date-fns';
 import { Navigate } from 'react-router-dom';
 import { AdminLayout } from '@/components/admin/AdminLayout';
-import { useAdminUsers, useUpdateUserRole, useIsAdmin } from '@/hooks/useAdmin';
+import { useAdminUsers, useUpdateUserRole, useIsAdmin, useDeleteUser, useAddAdminByEmail } from '@/hooks/useAdmin';
 import { useAuth } from '@/hooks/useAuth';
 import { AppRole } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import {
   Select,
   SelectContent,
@@ -35,7 +53,11 @@ export default function AdminUsers() {
   const { data: isAdmin, isLoading: roleLoading } = useIsAdmin();
   const { data: users, isLoading } = useAdminUsers();
   const updateRole = useUpdateUserRole();
+  const deleteUser = useDeleteUser();
+  const addAdmin = useAddAdminByEmail();
   const [search, setSearch] = useState('');
+  const [addAdminEmail, setAddAdminEmail] = useState('');
+  const [addAdminOpen, setAddAdminOpen] = useState(false);
 
   if (authLoading || roleLoading) {
     return (
@@ -64,6 +86,17 @@ export default function AdminUsers() {
     await updateRole.mutateAsync({ userId, role });
   };
 
+  const handleDeleteUser = async (userId: string) => {
+    await deleteUser.mutateAsync(userId);
+  };
+
+  const handleAddAdmin = async () => {
+    if (!addAdminEmail.trim()) return;
+    await addAdmin.mutateAsync(addAdminEmail.trim());
+    setAddAdminEmail('');
+    setAddAdminOpen(false);
+  };
+
   return (
     <AdminLayout title="Users">
       {/* Header */}
@@ -77,6 +110,40 @@ export default function AdminUsers() {
             className="pl-10 bg-white/10 border-white/20 text-white placeholder:text-white/40"
           />
         </div>
+        <Dialog open={addAdminOpen} onOpenChange={setAddAdminOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2">
+              <UserPlus className="w-4 h-4" />
+              Add Admin
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="bg-[hsl(0,15%,10%)] border-white/10 text-white">
+            <DialogHeader>
+              <DialogTitle>Add Admin by Email</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 pt-4">
+              <p className="text-white/60 text-sm">
+                Enter an email address to grant admin access. If the user hasn't registered yet, they'll have admin access when they sign up.
+              </p>
+              <Input
+                type="email"
+                placeholder="admin@example.com"
+                value={addAdminEmail}
+                onChange={(e) => setAddAdminEmail(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleAddAdmin()}
+                className="bg-white/10 border-white/20 text-white placeholder:text-white/40"
+              />
+              <div className="flex gap-3 justify-end">
+                <Button variant="outline" onClick={() => setAddAdminOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleAddAdmin} disabled={!addAdminEmail.trim() || addAdmin.isPending}>
+                  {addAdmin.isPending ? 'Adding...' : 'Add Admin'}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Stats */}
@@ -136,20 +203,21 @@ export default function AdminUsers() {
                 <th className="p-4 font-medium">Enrollment</th>
                 <th className="p-4 font-medium">Joined</th>
                 <th className="p-4 font-medium">Role</th>
+                <th className="p-4 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={4} className="p-4">
+                    <td colSpan={5} className="p-4">
                       <Skeleton className="h-12 bg-white/5" />
                     </td>
                   </tr>
                 ))
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="p-8 text-center text-white/50">
+                  <td colSpan={5} className="p-8 text-center text-white/50">
                     No users found
                   </td>
                 </tr>
@@ -212,6 +280,40 @@ export default function AdminUsers() {
                             </SelectItem>
                           </SelectContent>
                         </Select>
+                      </td>
+                      <td className="p-4">
+                        {user.user_id !== currentUser?.id && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent className="bg-[hsl(0,15%,10%)] border-white/10 text-white">
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Remove User</AlertDialogTitle>
+                                <AlertDialogDescription className="text-white/60">
+                                  Are you sure you want to remove {user.display_name || user.email}? This will delete their profile and role. This action cannot be undone.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel className="bg-white/10 border-white/20 text-white hover:bg-white/20">
+                                  Cancel
+                                </AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => handleDeleteUser(user.user_id)}
+                                  className="bg-red-500 hover:bg-red-600 text-white"
+                                >
+                                  Remove
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
                       </td>
                     </tr>
                   );
