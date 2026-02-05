@@ -4,6 +4,110 @@ import { Event, EventCategory, Profile, UserRole, AppRole } from '@/lib/types';
 import { useAuth } from './useAuth';
 import { toast } from 'sonner';
 
+export function useDeleteUser() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      // Delete user roles first
+      const { error: roleError } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('user_id', userId);
+
+      if (roleError) throw roleError;
+
+      // Delete profile
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('user_id', userId);
+
+      if (profileError) throw profileError;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      toast.success('User removed successfully!');
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
+export function useAddAdminByEmail() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (email: string) => {
+      // Check if user exists in profiles
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('user_id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingProfile) {
+        // User exists, just update their role
+        const { data: existingRole } = await supabase
+          .from('user_roles')
+          .select('id')
+          .eq('user_id', existingProfile.user_id)
+          .maybeSingle();
+
+        if (existingRole) {
+          const { error } = await supabase
+            .from('user_roles')
+            .update({ role: 'admin' })
+            .eq('user_id', existingProfile.user_id);
+          if (error) throw error;
+        } else {
+          const { error } = await supabase
+            .from('user_roles')
+            .insert({ user_id: existingProfile.user_id, role: 'admin' });
+          if (error) throw error;
+        }
+        return { email, existed: true };
+      }
+
+      // Create a placeholder profile for future user
+      const placeholderId = crypto.randomUUID();
+      
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .insert({
+          user_id: placeholderId,
+          email: email,
+          display_name: email.split('@')[0],
+        });
+
+      if (profileError) throw profileError;
+
+      const { error: roleError } = await supabase
+        .from('user_roles')
+        .insert({
+          user_id: placeholderId,
+          role: 'admin',
+        });
+
+      if (roleError) throw roleError;
+
+      return { email, existed: false };
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      if (result.existed) {
+        toast.success(`${result.email} has been made an admin!`);
+      } else {
+        toast.success(`${result.email} added as admin. They'll have admin access when they sign up.`);
+      }
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
 export function useIsAdmin() {
   const { user } = useAuth();
   
