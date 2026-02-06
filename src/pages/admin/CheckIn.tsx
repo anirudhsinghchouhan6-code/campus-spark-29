@@ -141,6 +141,17 @@ export default function AdminCheckIn() {
           </div>
         </motion.div>
 
+        {/* Session Counter */}
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10">
+          <div className="p-2 rounded-lg bg-accent/20">
+            <TicketCheck className="w-5 h-5 text-accent" />
+          </div>
+          <div>
+            <p className="text-white/50 text-sm">Session Check-ins</p>
+            <p className="text-white text-2xl font-bold">{sessionCount}</p>
+          </div>
+        </div>
+
         {/* Result Section */}
         {lastResult && (
           <motion.div
