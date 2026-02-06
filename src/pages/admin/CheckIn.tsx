@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { QrCode, CheckCircle, XCircle, Camera } from 'lucide-react';
+import { QrCode, CheckCircle, XCircle, Camera, TicketCheck } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import { AdminLayout } from '@/components/admin/AdminLayout';
