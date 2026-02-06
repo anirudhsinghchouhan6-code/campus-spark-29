@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { QrCode, CheckCircle, XCircle, Camera } from 'lucide-react';
+import { QrCode, CheckCircle, XCircle, Camera, TicketCheck } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import { AdminLayout } from '@/components/admin/AdminLayout';
@@ -17,6 +17,7 @@ export default function AdminCheckIn() {
   
   const [isScanning, setIsScanning] = useState(false);
   const [lastResult, setLastResult] = useState<CheckInResult | null>(null);
+  const [sessionCount, setSessionCount] = useState(0);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scannerContainerRef = useRef<HTMLDivElement>(null);
   const lastScannedRef = useRef<string>('');
@@ -34,6 +35,9 @@ export default function AdminCheckIn() {
     checkIn(code, {
       onSuccess: (result) => {
         setLastResult(result);
+        if (result.success) {
+          setSessionCount((c) => c + 1);
+        }
       },
     });
   }, [checkIn, isPending]);
@@ -136,6 +140,17 @@ export default function AdminCheckIn() {
             )}
           </div>
         </motion.div>
+
+        {/* Session Counter */}
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10">
+          <div className="p-2 rounded-lg bg-accent/20">
+            <TicketCheck className="w-5 h-5 text-accent" />
+          </div>
+          <div>
+            <p className="text-white/50 text-sm">Session Check-ins</p>
+            <p className="text-white text-2xl font-bold">{sessionCount}</p>
+          </div>
+        </div>
 
         {/* Result Section */}
         {lastResult && (
