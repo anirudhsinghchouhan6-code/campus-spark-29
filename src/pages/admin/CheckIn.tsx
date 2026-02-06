@@ -17,6 +17,7 @@ export default function AdminCheckIn() {
   
   const [isScanning, setIsScanning] = useState(false);
   const [lastResult, setLastResult] = useState<CheckInResult | null>(null);
+  const [sessionCount, setSessionCount] = useState(0);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scannerContainerRef = useRef<HTMLDivElement>(null);
   const lastScannedRef = useRef<string>('');
