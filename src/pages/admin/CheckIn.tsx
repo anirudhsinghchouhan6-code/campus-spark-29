@@ -35,6 +35,9 @@ export default function AdminCheckIn() {
     checkIn(code, {
       onSuccess: (result) => {
         setLastResult(result);
+        if (result.success) {
+          setSessionCount((c) => c + 1);
+        }
       },
     });
   }, [checkIn, isPending]);
