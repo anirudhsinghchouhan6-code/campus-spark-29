@@ -23,11 +23,20 @@ export default function AdminCheckIn() {
   const [lastResult, setLastResult] = useState<CheckInResult | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scannerContainerRef = useRef<HTMLDivElement>(null);
+  const lastScannedRef = useRef<string>('');
+  const scanCooldownRef = useRef<number>(0);
 
   const handleCheckIn = useCallback((ticketCode: string) => {
-    if (!ticketCode.trim() || isPending) return;
+    const code = ticketCode.trim();
+    if (!code || isPending) return;
+
+    // Prevent rapid re-scans of the same ticket
+    const now = Date.now();
+    if (code === lastScannedRef.current && now - scanCooldownRef.current < 5000) return;
+    lastScannedRef.current = code;
+    scanCooldownRef.current = now;
     
-    checkIn(ticketCode.trim(), {
+    checkIn(code, {
       onSuccess: (result) => {
         setLastResult(result);
         setManualCode('');
