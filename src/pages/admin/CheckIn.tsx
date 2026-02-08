@@ -143,6 +143,42 @@ export default function AdminCheckIn() {
           </div>
         </motion.div>
 
+        {/* Manual Entry Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 p-6"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 rounded-lg bg-primary/20">
+              <Search className="w-5 h-5 text-primary" />
+            </div>
+            <h3 className="text-lg font-semibold text-white">Manual Ticket Entry</h3>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (manualCode.trim()) {
+                handleCheckIn(manualCode.trim());
+                setManualCode('');
+              }
+            }}
+            className="flex gap-3"
+          >
+            <Input
+              value={manualCode}
+              onChange={(e) => setManualCode(e.target.value)}
+              placeholder="Enter ticket code (e.g. ITM-XXXXXXXX)"
+              className="flex-1 bg-white/5 border-white/10 text-white placeholder:text-white/40"
+            />
+            <Button type="submit" disabled={isPending || !manualCode.trim()} className="gap-2">
+              <TicketCheck className="w-4 h-4" />
+              Check In
+            </Button>
+          </form>
+        </motion.div>
+
         {/* Session Counter */}
         <div className="flex items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10">
           <div className="p-2 rounded-lg bg-accent/20">
