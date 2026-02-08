@@ -8,6 +8,7 @@ import { useIsAdmin } from '@/hooks/useAdmin';
 import { useAuth } from '@/hooks/useAuth';
 import { useCheckInByTicketCode, CheckInResult } from '@/hooks/useCheckIn';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AdminCheckIn() {
