@@ -17,6 +17,7 @@ export default function AdminCheckIn() {
   const { mutate: checkIn, isPending } = useCheckInByTicketCode();
   
   const [isScanning, setIsScanning] = useState(false);
+  const [manualCode, setManualCode] = useState('');
   const [lastResult, setLastResult] = useState<CheckInResult | null>(null);
   const [sessionCount, setSessionCount] = useState(0);
   const scannerRef = useRef<Html5Qrcode | null>(null);
