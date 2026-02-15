@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { QrCode, CheckCircle, XCircle, Camera, TicketCheck, Search } from 'lucide-react';
+import { QrCode, CheckCircle, XCircle, Camera, TicketCheck, Search, BarChart3 } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { useIsAdmin } from '@/hooks/useAdmin';
 import { useAuth } from '@/hooks/useAuth';
-import { useCheckInByTicketCode, useRecentCheckIns, CheckInResult } from '@/hooks/useCheckIn';
+import { useCheckInByTicketCode, useRecentCheckIns, useCheckInCountsByEvent, CheckInResult } from '@/hooks/useCheckIn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,6 +16,7 @@ export default function AdminCheckIn() {
   const { data: isAdmin, isLoading: roleLoading } = useIsAdmin();
   const { mutate: checkIn, isPending } = useCheckInByTicketCode();
   const { data: recentCheckIns } = useRecentCheckIns(10);
+  const { data: eventCounts } = useCheckInCountsByEvent();
   
   const [isScanning, setIsScanning] = useState(false);
   const [manualCode, setManualCode] = useState('');
@@ -191,7 +192,46 @@ export default function AdminCheckIn() {
           </div>
         </div>
 
-        {/* Result Section */}
+        {/* Per-Event Check-In Stats */}
+        {eventCounts && eventCounts.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 }}
+            className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 p-6"
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-lg bg-primary/20">
+                <BarChart3 className="w-5 h-5 text-primary" />
+              </div>
+              <h3 className="text-lg font-semibold text-white">Check-Ins by Event</h3>
+            </div>
+            <div className="space-y-3">
+              {eventCounts.map((ev) => {
+                const pct = ev.total > 0 ? Math.round((ev.checkedIn / ev.total) * 100) : 0;
+                return (
+                  <div key={ev.id} className="p-3 rounded-xl bg-white/5 border border-white/5">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-white font-medium truncate">{ev.title}</p>
+                      <span className="text-white/70 text-sm shrink-0 ml-2">
+                        {ev.checkedIn}/{ev.total}
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <p className="text-white/40 text-xs mt-1">{pct}% checked in</p>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+
+
         {lastResult && (
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}

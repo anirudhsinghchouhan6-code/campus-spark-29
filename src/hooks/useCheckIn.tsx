@@ -107,6 +107,37 @@ export function useRecentCheckIns(limit: number = 10) {
         event_title: (r.events as any)?.title || 'Unknown Event',
       }));
     },
-    refetchInterval: 10000, // Auto-refresh every 10 seconds
+    refetchInterval: 10000,
+  });
+}
+
+export function useCheckInCountsByEvent() {
+  return useQuery({
+    queryKey: ['admin', 'check-in-counts-by-event'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('event_registrations')
+        .select('event_id, checked_in, events(title, capacity)');
+
+      if (error) throw error;
+
+      const eventMap: Record<string, { title: string; capacity: number; checkedIn: number; total: number }> = {};
+      for (const r of data) {
+        const eid = r.event_id;
+        if (!eventMap[eid]) {
+          eventMap[eid] = {
+            title: (r.events as any)?.title || 'Unknown',
+            capacity: (r.events as any)?.capacity || 0,
+            checkedIn: 0,
+            total: 0,
+          };
+        }
+        eventMap[eid].total++;
+        if (r.checked_in) eventMap[eid].checkedIn++;
+      }
+
+      return Object.entries(eventMap).map(([id, v]) => ({ id, ...v }));
+    },
+    refetchInterval: 10000,
   });
 }
