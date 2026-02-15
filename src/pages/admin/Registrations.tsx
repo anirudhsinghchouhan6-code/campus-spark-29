@@ -1,13 +1,25 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Check, X, Clock, Ticket } from 'lucide-react';
+import { Search, Check, X, Clock, Ticket, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { Navigate } from 'react-router-dom';
 import { AdminLayout } from '@/components/admin/AdminLayout';
-import { useAdminRegistrations, useIsAdmin, useAdminEvents } from '@/hooks/useAdmin';
+import { useAdminRegistrations, useIsAdmin, useAdminEvents, useDeleteRegistration } from '@/hooks/useAdmin';
 import { useAuth } from '@/hooks/useAuth';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import {
   Select,
   SelectContent,
@@ -32,6 +44,7 @@ export default function AdminRegistrations() {
   const { user, isLoading: authLoading } = useAuth();
   const { data: isAdmin, isLoading: roleLoading } = useIsAdmin();
   const { data: events } = useAdminEvents();
+  const { mutate: deleteRegistration, isPending: isDeleting } = useDeleteRegistration();
   const [search, setSearch] = useState('');
   const [eventFilter, setEventFilter] = useState<string>('all');
   
@@ -162,20 +175,21 @@ export default function AdminRegistrations() {
                 <th className="p-4 font-medium">Amount</th>
                 <th className="p-4 font-medium">Registered</th>
                 <th className="p-4 font-medium">Status</th>
+                <th className="p-4 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                [...Array(5)].map((_, i) => (
+                 [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={6} className="p-4">
+                    <td colSpan={7} className="p-4">
                       <Skeleton className="h-12 bg-white/5" />
                     </td>
                   </tr>
                 ))
               ) : filteredRegistrations.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-white/50">
+                  <td colSpan={7} className="p-8 text-center text-white/50">
                     No registrations found
                   </td>
                 </tr>
@@ -209,6 +223,33 @@ export default function AdminRegistrations() {
                           <StatusIcon className="w-3 h-3" />
                           {reg.status.charAt(0).toUpperCase() + reg.status.slice(1)}
                         </span>
+                      </td>
+                      <td className="p-4">
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="text-red-400 hover:text-red-300 hover:bg-red-500/10">
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Remove Registration</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to remove the registration for <strong>{reg.attendee_name}</strong> ({reg.ticket_code})? This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => deleteRegistration(reg.id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                disabled={isDeleting}
+                              >
+                                Remove
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </td>
                     </tr>
                   );

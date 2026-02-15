@@ -315,3 +315,26 @@ export function useAdminRegistrations(eventId?: string) {
     },
   });
 }
+
+export function useDeleteRegistration() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (registrationId: string) => {
+      const { error } = await supabase
+        .from('event_registrations')
+        .delete()
+        .eq('id', registrationId);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'registrations'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
+      toast.success('Registration removed successfully!');
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
