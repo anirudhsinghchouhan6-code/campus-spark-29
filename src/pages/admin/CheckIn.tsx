@@ -6,7 +6,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { AdminLayout } from '@/components/admin/AdminLayout';
 import { useIsAdmin } from '@/hooks/useAdmin';
 import { useAuth } from '@/hooks/useAuth';
-import { useCheckInByTicketCode, CheckInResult } from '@/hooks/useCheckIn';
+import { useCheckInByTicketCode, useRecentCheckIns, CheckInResult } from '@/hooks/useCheckIn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,6 +15,7 @@ export default function AdminCheckIn() {
   const { user, isLoading: authLoading } = useAuth();
   const { data: isAdmin, isLoading: roleLoading } = useIsAdmin();
   const { mutate: checkIn, isPending } = useCheckInByTicketCode();
+  const { data: recentCheckIns } = useRecentCheckIns(10);
   
   const [isScanning, setIsScanning] = useState(false);
   const [manualCode, setManualCode] = useState('');
@@ -227,6 +228,41 @@ export default function AdminCheckIn() {
             {lastResult.error && !lastResult.registration && (
               <p className="text-red-300">{lastResult.error}</p>
             )}
+          </motion.div>
+        )}
+        {/* Recent Check-Ins */}
+        {recentCheckIns && recentCheckIns.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 p-6"
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-lg bg-primary/20">
+                <TicketCheck className="w-5 h-5 text-primary" />
+              </div>
+              <h3 className="text-lg font-semibold text-white">Recent Check-Ins</h3>
+            </div>
+            <div className="space-y-3">
+              {recentCheckIns.map((ci) => (
+                <div
+                  key={ci.id}
+                  className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-white font-medium truncate">{ci.attendee_name}</p>
+                    <p className="text-white/50 text-sm truncate">{ci.event_title}</p>
+                  </div>
+                  <div className="text-right shrink-0 ml-4">
+                    <p className="text-white/50 text-xs">
+                      {ci.checked_in_at ? new Date(ci.checked_in_at).toLocaleTimeString() : '—'}
+                    </p>
+                    <p className="text-white/30 text-xs font-mono">{ci.ticket_code}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </motion.div>
         )}
       </div>
