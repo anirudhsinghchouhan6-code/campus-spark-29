@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Check, X, Clock, Ticket, Trash2 } from 'lucide-react';
+import { Search, Check, X, Clock, Ticket, Trash2, CheckSquare } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { format } from 'date-fns';
 import { Navigate } from 'react-router-dom';
 import { AdminLayout } from '@/components/admin/AdminLayout';
@@ -47,6 +48,8 @@ export default function AdminRegistrations() {
   const { mutate: deleteRegistration, isPending: isDeleting } = useDeleteRegistration();
   const [search, setSearch] = useState('');
   const [eventFilter, setEventFilter] = useState<string>('all');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   
   const { data: registrations, isLoading } = useAdminRegistrations(
     eventFilter !== 'all' ? eventFilter : undefined
@@ -81,6 +84,35 @@ export default function AdminRegistrations() {
     confirmed: registrations?.filter(r => r.status === 'confirmed').length || 0,
     pending: registrations?.filter(r => r.status === 'pending').length || 0,
     cancelled: registrations?.filter(r => r.status === 'cancelled').length || 0,
+  };
+
+  const allSelected = filteredRegistrations.length > 0 && selectedIds.size === filteredRegistrations.length;
+  const someSelected = selectedIds.size > 0 && selectedIds.size < filteredRegistrations.length;
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredRegistrations.map(r => r.id)));
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    setIsBulkDeleting(true);
+    const ids = Array.from(selectedIds);
+    for (const id of ids) {
+      deleteRegistration(id);
+    }
+    setSelectedIds(new Set());
+    setIsBulkDeleting(false);
   };
 
   return (
@@ -159,6 +191,37 @@ export default function AdminRegistrations() {
         </Select>
       </div>
 
+      {/* Bulk Actions */}
+      {selectedIds.size > 0 && (
+        <div className="flex items-center gap-3 mb-4">
+          <span className="text-white/60 text-sm">{selectedIds.size} selected</span>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="sm" disabled={isBulkDeleting}>
+                <Trash2 className="w-4 h-4 mr-1" /> Remove Selected
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Remove {selectedIds.size} Registrations</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Are you sure you want to remove {selectedIds.size} registration(s)? This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleBulkDelete}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Remove All
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      )}
+
       {/* Registrations Table */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -169,6 +232,13 @@ export default function AdminRegistrations() {
           <table className="w-full">
             <thead>
               <tr className="text-left text-white/50 text-sm border-b border-white/10">
+                <th className="p-4 font-medium w-10">
+                  <Checkbox
+                    checked={allSelected}
+                    onCheckedChange={toggleSelectAll}
+                    className="border-white/30 data-[state=checked]:bg-primary"
+                  />
+                </th>
                 <th className="p-4 font-medium">Attendee</th>
                 <th className="p-4 font-medium">Event</th>
                 <th className="p-4 font-medium">Ticket Code</th>
@@ -182,14 +252,14 @@ export default function AdminRegistrations() {
               {isLoading ? (
                  [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={7} className="p-4">
+                    <td colSpan={8} className="p-4">
                       <Skeleton className="h-12 bg-white/5" />
                     </td>
                   </tr>
                 ))
               ) : filteredRegistrations.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-white/50">
+                  <td colSpan={8} className="p-8 text-center text-white/50">
                     No registrations found
                   </td>
                 </tr>
@@ -198,6 +268,13 @@ export default function AdminRegistrations() {
                   const StatusIcon = statusIcons[reg.status];
                   return (
                     <tr key={reg.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+                      <td className="p-4">
+                        <Checkbox
+                          checked={selectedIds.has(reg.id)}
+                          onCheckedChange={() => toggleSelect(reg.id)}
+                          className="border-white/30 data-[state=checked]:bg-primary"
+                        />
+                      </td>
                       <td className="p-4">
                         <div>
                           <span className="text-white font-medium block">{reg.attendee_name}</span>
