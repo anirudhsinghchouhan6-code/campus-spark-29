@@ -48,6 +48,7 @@ export default function AdminRegistrations() {
   const { mutate: deleteRegistration, isPending: isDeleting } = useDeleteRegistration();
   const [search, setSearch] = useState('');
   const [eventFilter, setEventFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   
@@ -74,9 +75,10 @@ export default function AdminRegistrations() {
 
   const filteredRegistrations = registrations?.filter(
     (reg) =>
-      reg.attendee_name.toLowerCase().includes(search.toLowerCase()) ||
+      (statusFilter === 'all' || reg.status === statusFilter) &&
+      (reg.attendee_name.toLowerCase().includes(search.toLowerCase()) ||
       reg.attendee_email.toLowerCase().includes(search.toLowerCase()) ||
-      reg.ticket_code.toLowerCase().includes(search.toLowerCase())
+      reg.ticket_code.toLowerCase().includes(search.toLowerCase()))
   ) || [];
 
   const stats = {
@@ -187,6 +189,17 @@ export default function AdminRegistrations() {
                 {event.title}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-full sm:w-48 bg-white/10 border-white/20 text-white">
+            <SelectValue placeholder="Filter by status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="confirmed">Confirmed</SelectItem>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="cancelled">Cancelled</SelectItem>
           </SelectContent>
         </Select>
       </div>
