@@ -110,11 +110,15 @@ export function useEventRegistrationCount(eventId: string) {
   return useQuery({
     queryKey: ['events', eventId, 'registration_count'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .rpc('get_event_registration_count', { event_uuid: eventId });
+      const [countRes, eventRes] = await Promise.all([
+        supabase.rpc('get_event_registration_count', { event_uuid: eventId }),
+        supabase.from('events').select('registered_count_override').eq('id', eventId).maybeSingle(),
+      ]);
 
-      if (error) throw error;
-      return data as number;
+      if (countRes.error) throw countRes.error;
+      const realCount = (countRes.data as number) || 0;
+      const override = (eventRes.data as { registered_count_override: number | null } | null)?.registered_count_override;
+      return override != null ? Math.max(override, realCount) : realCount;
     },
     enabled: !!eventId,
   });
