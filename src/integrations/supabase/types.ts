@@ -222,6 +222,7 @@ export type Database = {
           longitude: number | null
           organizer: string | null
           price: number | null
+          registered_count_override: number | null
           short_description: string | null
           start_date: string
           title: string
@@ -246,6 +247,7 @@ export type Database = {
           longitude?: number | null
           organizer?: string | null
           price?: number | null
+          registered_count_override?: number | null
           short_description?: string | null
           start_date: string
           title: string
@@ -270,6 +272,7 @@ export type Database = {
           longitude?: number | null
           organizer?: string | null
           price?: number | null
+          registered_count_override?: number | null
           short_description?: string | null
           start_date?: string
           title?: string
