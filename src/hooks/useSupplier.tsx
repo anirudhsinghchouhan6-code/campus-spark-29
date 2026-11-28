@@ -1,4 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
+import property1 from '@/assets/supplier/property-1.jpg';
+import property2 from '@/assets/supplier/property-2.jpg';
+import property3 from '@/assets/supplier/property-3.jpg';
+import property4 from '@/assets/supplier/property-4.jpg';
+import property5 from '@/assets/supplier/property-5.jpg';
+import property6 from '@/assets/supplier/property-6.jpg';
+import property7 from '@/assets/supplier/property-7.jpg';
 import { addDays, differenceInCalendarDays, format, isSameDay, startOfDay, subMonths } from 'date-fns';
 
 /*
@@ -18,6 +25,20 @@ export interface SupplierProfile {
   partnerId: string;
   isVerified: boolean;
   currency: string;
+}
+
+export type PropertyStatus = 'active' | 'inactive';
+
+export interface SupplierProperty {
+  id: string;
+  name: string;
+  city: string;
+  postcode: string;
+  image: string;
+  maxGuests: number;
+  beds: number;
+  baths: number;
+  status: PropertyStatus;
 }
 
 export interface SupplierBooking {
@@ -45,6 +66,10 @@ export interface SupplierStats {
   upcomingDelta: number;
   totalBookings: number;
   totalBookingsDelta: number;
+  occupancyRate: number;
+  occupancyDelta: number;
+  avgStayNights: number;
+  avgStayDelta: number;
 }
 
 export interface SupplierTrendPoint {
@@ -58,6 +83,7 @@ export type TrendPeriod = '3m' | '6m' | '12m';
 export interface SupplierApi {
   getProfile(): Promise<SupplierProfile>;
   getStats(): Promise<SupplierStats>;
+  getProperties(): Promise<SupplierProperty[]>;
   getBookings(): Promise<SupplierBooking[]>;
   getTrend(period: TrendPeriod): Promise<SupplierTrendPoint[]>;
 }
@@ -69,14 +95,14 @@ const GUESTS = [
   'Arjun Mehta', 'Sophie Turner', 'Liam O\'Connor', 'Priya Sharma', 'Ethan Brooks',
   'Grace Walker', 'Mia Thompson',
 ];
-const PROPERTIES = [
-  { name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH' },
-  { name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB' },
-  { name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE' },
-  { name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX' },
-  { name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN' },
-  { name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN' },
-  { name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH' },
+const PROPERTIES: SupplierProperty[] = [
+  { id: 'p-1', name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH', image: property1, maxGuests: 4, beds: 2, baths: 1, status: 'active' },
+  { id: 'p-2', name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB', image: property2, maxGuests: 4, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-3', name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE', image: property3, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-4', name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX', image: property4, maxGuests: 2, beds: 1, baths: 1, status: 'inactive' },
+  { id: 'p-5', name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN', image: property5, maxGuests: 4, beds: 2, baths: 2, status: 'active' },
+  { id: 'p-6', name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN', image: property6, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-7', name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
 ];
 const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
 
@@ -150,8 +176,14 @@ export const mockSupplierApi: SupplierApi = {
       upcomingDelta: 18,
       totalBookings: 128 + bookings.length,
       totalBookingsDelta: 12,
+      occupancyRate: 92,
+      occupancyDelta: 10,
+      avgStayNights:
+        Math.round((bookings.reduce((sum, b) => sum + nightsBetween(b.checkIn, b.checkOut), 0) / bookings.length) * 10) / 10,
+      avgStayDelta: 8,
     });
   },
+  getProperties: () => delay(PROPERTIES, 500),
   getBookings: () => delay(buildMockBookings(), 900),
   getTrend: (period) => delay(buildMockTrend(period), 700),
 };
@@ -164,6 +196,10 @@ export function useSupplierProfile() {
 
 export function useSupplierStats() {
   return useQuery({ queryKey: ['supplier', 'stats'], queryFn: () => supplierApi.getStats() });
+}
+
+export function useSupplierProperties() {
+  return useQuery({ queryKey: ['supplier', 'properties'], queryFn: () => supplierApi.getProperties() });
 }
 
 export function useSupplierBookings() {
@@ -180,9 +216,10 @@ export function useSupplierTrend(period: TrendPeriod) {
 
 /* ---------- Derived booking tracker helpers ---------- */
 
-export type TrackerKey = 'inHouse' | 'arriving' | 'leaving' | 'ending7' | 'upcoming' | 'extended';
+export type TrackerKey = 'all' | 'inHouse' | 'arriving' | 'leaving' | 'ending7' | 'upcoming' | 'extended';
 
 export const TRACKER_FILTERS: Record<TrackerKey, (b: SupplierBooking, today: Date) => boolean> = {
+  all: () => true,
   inHouse: (b, t) => new Date(b.checkIn) <= t && new Date(b.checkOut) > t,
   arriving: (b, t) => isSameDay(new Date(b.checkIn), t),
   leaving: (b, t) => isSameDay(new Date(b.checkOut), t),
