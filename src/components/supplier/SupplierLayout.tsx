@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import {
@@ -58,7 +58,11 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
   const { data: profile } = useSupplierProfile();
   const today = new Date();
   const searchRef = useRef<HTMLInputElement>(null);
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+  const [search, setSearch] = useState(urlQuery);
+
+  useEffect(() => setSearch(urlQuery), [urlQuery]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
