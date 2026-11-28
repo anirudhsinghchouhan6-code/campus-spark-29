@@ -1,0 +1,212 @@
+import { useQuery } from '@tanstack/react-query';
+import { addDays, differenceInCalendarDays, format, isSameDay, startOfDay, subMonths } from 'date-fns';
+
+/*
+ * Supplier dashboard data layer.
+ * All data currently comes from `mockSupplierApi`. To go live, implement the same
+ * `SupplierApi` interface with Supabase queries (e.g. `supabase.from('bookings')...`)
+ * and pass it to `supplierApi` below — the hooks and UI stay unchanged.
+ */
+
+export type PaymentStatus = 'paid' | 'pending' | 'partial' | 'refunded';
+export type BookingStatus = 'confirmed' | 'pending' | 'cancelled';
+
+export interface SupplierProfile {
+  id: string;
+  companyName: string;
+  accountName: string;
+  partnerId: string;
+  isVerified: boolean;
+  currency: string;
+}
+
+export interface SupplierBooking {
+  id: string;
+  reference: string;
+  guestName: string;
+  guestEmail: string;
+  propertyName: string;
+  propertyCity: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  extensionNights: number;
+  extensionPayout: number;
+  payout: number;
+  paymentStatus: PaymentStatus;
+  status: BookingStatus;
+}
+
+export interface SupplierStats {
+  totalProperties: number;
+  newPropertiesThisMonth: number;
+  upcomingBookings14d: number;
+  upcomingDelta: number;
+  totalBookings: number;
+  totalBookingsDelta: number;
+}
+
+export interface SupplierTrendPoint {
+  month: string;
+  bookings: number;
+  payout: number;
+}
+
+export type TrendPeriod = '3m' | '6m' | '12m';
+
+export interface SupplierApi {
+  getProfile(): Promise<SupplierProfile>;
+  getStats(): Promise<SupplierStats>;
+  getBookings(): Promise<SupplierBooking[]>;
+  getTrend(period: TrendPeriod): Promise<SupplierTrendPoint[]>;
+}
+
+const delay = <T,>(value: T, ms = 600) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+
+const GUESTS = [
+  'Olivia Bennett', 'James Carter', 'Amelia Hughes', 'Noah Patel', 'Isla Morgan',
+  'Arjun Mehta', 'Sophie Turner', 'Liam O\'Connor', 'Priya Sharma', 'Ethan Brooks',
+  'Grace Walker', 'Mia Thompson',
+];
+const PROPERTIES = [
+  { name: 'Riverside Loft', city: 'London' },
+  { name: 'Canary View Suites', city: 'London' },
+  { name: 'Old Town Apartment', city: 'Edinburgh' },
+  { name: 'Harbourside Studio', city: 'Bristol' },
+  { name: 'Northern Quarter Flat', city: 'Manchester' },
+  { name: 'Castle Mews House', city: 'York' },
+  { name: 'Baltic Triangle Loft', city: 'Liverpool' },
+];
+const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
+
+// [checkIn offset, nights, extension nights] relative to today
+const BOOKING_PLAN: [number, number, number][] = [
+  [-4, 6, 0], [-2, 9, 2], [-10, 12, 3], [0, 3, 0], [0, 5, 0], [-3, 3, 0],
+  [-6, 6, 0], [2, 4, 0], [5, 7, 0], [9, 3, 0], [12, 10, 0], [20, 5, 0],
+  [-1, 14, 4], [26, 2, 0],
+];
+
+function buildMockBookings(): SupplierBooking[] {
+  const today = startOfDay(new Date());
+  return BOOKING_PLAN.map(([offset, nights, ext], i) => {
+    const property = PROPERTIES[i % PROPERTIES.length];
+    const guestName = GUESTS[i % GUESTS.length];
+    const checkIn = addDays(today, offset);
+    const checkOut = addDays(checkIn, nights);
+    const nightly = 85 + ((i * 37) % 90);
+    return {
+      id: `bk-${i + 1}`,
+      reference: `GR-${(24810 + i * 7).toString()}`,
+      guestName,
+      guestEmail: `${guestName.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`,
+      propertyName: property.name,
+      propertyCity: property.city,
+      checkIn: checkIn.toISOString(),
+      checkOut: checkOut.toISOString(),
+      guests: 1 + (i % 4),
+      extensionNights: ext,
+      extensionPayout: ext * nightly,
+      payout: nights * nightly,
+      paymentStatus: PAYMENTS[i % PAYMENTS.length],
+      status: offset > 15 && i % 2 === 0 ? 'pending' : 'confirmed',
+    };
+  });
+}
+
+function buildMockTrend(period: TrendPeriod): SupplierTrendPoint[] {
+  const months = period === '3m' ? 3 : period === '6m' ? 6 : 12;
+  const now = new Date();
+  return Array.from({ length: months }, (_, i) => {
+    const date = subMonths(now, months - 1 - i);
+    const bookings = 8 + Math.round(6 * Math.sin(i / 1.7) + i * 1.4);
+    return { month: format(date, 'MMM'), bookings, payout: bookings * (420 + ((i * 53) % 160)) };
+  });
+}
+
+export const mockSupplierApi: SupplierApi = {
+  getProfile: () =>
+    delay({
+      id: 'sup-1705',
+      companyName: 'Test Company',
+      accountName: 'Grhum Limited',
+      partnerId: '1705',
+      isVerified: true,
+      currency: 'GBP',
+    }, 200),
+  getStats: () => {
+    const bookings = buildMockBookings();
+    const today = startOfDay(new Date());
+    const upcoming = bookings.filter((b) => {
+      const d = differenceInCalendarDays(new Date(b.checkIn), today);
+      return d > 0 && d <= 14;
+    }).length;
+    return delay({
+      totalProperties: PROPERTIES.length,
+      newPropertiesThisMonth: 2,
+      upcomingBookings14d: upcoming,
+      upcomingDelta: 18,
+      totalBookings: 128 + bookings.length,
+      totalBookingsDelta: 12,
+    });
+  },
+  getBookings: () => delay(buildMockBookings(), 900),
+  getTrend: (period) => delay(buildMockTrend(period), 700),
+};
+
+const supplierApi: SupplierApi = mockSupplierApi;
+
+export function useSupplierProfile() {
+  return useQuery({ queryKey: ['supplier', 'profile'], queryFn: () => supplierApi.getProfile() });
+}
+
+export function useSupplierStats() {
+  return useQuery({ queryKey: ['supplier', 'stats'], queryFn: () => supplierApi.getStats() });
+}
+
+export function useSupplierBookings() {
+  return useQuery({
+    queryKey: ['supplier', 'bookings'],
+    queryFn: () => supplierApi.getBookings(),
+    refetchInterval: 30000,
+  });
+}
+
+export function useSupplierTrend(period: TrendPeriod) {
+  return useQuery({ queryKey: ['supplier', 'trend', period], queryFn: () => supplierApi.getTrend(period) });
+}
+
+/* ---------- Derived booking tracker helpers ---------- */
+
+export type TrackerKey = 'inHouse' | 'arriving' | 'leaving' | 'ending7' | 'upcoming' | 'extended';
+
+export const TRACKER_FILTERS: Record<TrackerKey, (b: SupplierBooking, today: Date) => boolean> = {
+  inHouse: (b, t) => new Date(b.checkIn) <= t && new Date(b.checkOut) > t,
+  arriving: (b, t) => isSameDay(new Date(b.checkIn), t),
+  leaving: (b, t) => isSameDay(new Date(b.checkOut), t),
+  ending7: (b, t) => {
+    const left = differenceInCalendarDays(new Date(b.checkOut), t);
+    return new Date(b.checkIn) <= t && left > 0 && left <= 7;
+  },
+  upcoming: (b, t) => new Date(b.checkIn) > t,
+  extended: (b) => b.extensionNights > 0,
+};
+
+export function nightsBetween(checkIn: string, checkOut: string) {
+  return differenceInCalendarDays(new Date(checkOut), new Date(checkIn));
+}
+
+export function useBookingTracker(bookings: SupplierBooking[] | undefined) {
+  const today = startOfDay(new Date());
+  const list = (bookings ?? []).filter((b) => b.status !== 'cancelled');
+  const groups = Object.fromEntries(
+    (Object.keys(TRACKER_FILTERS) as TrackerKey[]).map((key) => [
+      key,
+      list.filter((b) => TRACKER_FILTERS[key](b, today)),
+    ]),
+  ) as Record<TrackerKey, SupplierBooking[]>;
+  return { today, groups };
+}
+
+export function formatMoney(value: number, currency = 'GBP') {
+  return new Intl.NumberFormat('en-GB', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value);
+}
