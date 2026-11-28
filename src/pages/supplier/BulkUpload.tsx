@@ -73,9 +73,17 @@ function validate(text: string, existing: string[]): { rows: ParsedRow[]; error?
   const missing = COLUMNS.filter((c) => !cols.includes(c));
   if (missing.length) return { rows: [], error: `Missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}` };
   if (body.length > MAX_ROWS) return { rows: [], error: `Files are limited to ${MAX_ROWS} rows (found ${body.length}).` };
+  const rows = body.map((r, i) => ({
+    line: i + 2,
+    values: Object.fromEntries(COLUMNS.map((c) => [c, (r[cols.indexOf(c)] ?? '').trim()])) as ParsedRow['values'],
+    errors: [],
+  }));
+  return { rows: checkRows(rows, existing) };
+}
+
+function checkRows(rows: ParsedRow[], existing: string[]): ParsedRow[] {
   const seen = new Set(existing.map((n) => n.toLowerCase()));
-  const rows = body.map((r, i) => {
-    const values = Object.fromEntries(COLUMNS.map((c) => [c, (r[cols.indexOf(c)] ?? '').trim()])) as ParsedRow['values'];
+  return rows.map(({ line, values }) => {
     const errors: string[] = [];
     if (!values.name) errors.push('Name is required');
     else if (seen.has(values.name.toLowerCase())) errors.push('Duplicate listing name');
@@ -83,12 +91,11 @@ function validate(text: string, existing: string[]): { rows: ParsedRow[]; error?
     if (!UK_POSTCODE.test(values.postcode)) errors.push('Invalid UK postcode');
     (['max_guests', 'bedrooms', 'bathrooms', 'nightly_rate'] as const).forEach((c) => {
       const n = Number(values[c]);
-      if (!values[c] || !Number.isFinite(n) || n <= 0) errors.push(`${c.replace('_', ' ')} must be a number above 0`);
+      if (!values[c] || !Number.isInteger(n) || n <= 0) errors.push(`${c.replace('_', ' ')} must be a whole number above 0`);
     });
     if (values.name) seen.add(values.name.toLowerCase());
-    return { line: i + 2, values, errors };
+    return { line, values, errors };
   });
-  return { rows };
 }
 
 const steps = ['Upload file', 'Review & validate', 'Import'];
@@ -154,7 +161,7 @@ export default function SupplierBulkUpload() {
       maxGuests: Number(v.max_guests),
       beds: Number(v.bedrooms),
       baths: Number(v.bathrooms),
-      nightlyRate: Math.round(Number(v.nightly_rate)),
+      nightlyRate: Number(v.nightly_rate),
       status: publish ? 'active' : 'inactive',
     }));
     create.mutate(input, {
