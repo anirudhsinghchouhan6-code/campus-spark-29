@@ -870,8 +870,8 @@ export default function SupplierDashboard() {
             subtitle={`Arrivals and departures scheduled for ${format(today, 'd MMM yyyy')}`}
           />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <MovementPanel kind="arrivals" count={groups.arriving.length} guests={groups.arriving} loading={bookingsLoading} />
-            <MovementPanel kind="departures" count={groups.leaving.length} guests={groups.leaving} loading={bookingsLoading} />
+            <MovementPanel kind="arrivals" count={countGuests(groups.arriving)} guests={groups.arriving} loading={bookingsLoading} />
+            <MovementPanel kind="departures" count={countGuests(groups.leaving)} guests={groups.leaving} loading={bookingsLoading} />
           </div>
         </motion.section>
 
