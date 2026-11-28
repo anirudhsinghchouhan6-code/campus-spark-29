@@ -946,10 +946,13 @@ export default function SupplierDashboard() {
   const { data: profile } = useSupplierProfile();
   const { data: bookings } = useSupplierBookings();
   const { data: trend } = useSupplierTrend('12m');
-  const { groups } = useBookingTracker(bookings);
+  const { today, groups } = useBookingTracker(bookings);
   const currency = profile?.currency ?? 'GBP';
   const series = (key: 'bookings' | 'payout' | 'occupancy') => (trend ?? []).slice(-8).map((p) => p[key]);
   const thisMonth = trend?.[trend.length - 1];
+  const upcomingByDay = Array.from({ length: 14 }, (_, i) =>
+    (bookings ?? []).filter((b) => b.status !== 'cancelled' && differenceInCalendarDays(new Date(b.checkIn), today) === i + 1).length,
+  );
 
   return (
     <SupplierLayout title="Dashboard">
@@ -963,8 +966,8 @@ export default function SupplierDashboard() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard index={0} label="Total properties" value={stats?.totalProperties} delta={stats?.newPropertiesThisMonth ?? 0} deltaSuffix="" hint="new this month" series={[4, 4, 5, 5, 5, 6, 6, stats?.totalProperties ?? 7]} color="#18181b" href="/supplier/properties" loading={statsLoading} />
-          <KpiCard index={1} label="Upcoming · next 14 days" value={stats?.upcomingBookings14d} delta={stats?.upcomingDelta ?? 0} hint="vs prior period" series={series('bookings')} color="#2563eb" href="/supplier/bookings" loading={statsLoading} />
-          <KpiCard index={2} label="Total bookings" value={stats?.totalBookings} delta={stats?.totalBookingsDelta ?? 0} hint="vs last month" series={series('payout')} color="#059669" href="/supplier/bookings" loading={statsLoading} />
+          <KpiCard index={1} label="Upcoming · next 14 days" value={stats?.upcomingBookings14d} delta={stats?.upcomingDelta ?? 0} hint="vs prior period" series={upcomingByDay} color="#2563eb" href="/supplier/bookings" loading={statsLoading} />
+          <KpiCard index={2} label="Total bookings" value={stats?.totalBookings} delta={stats?.totalBookingsDelta ?? 0} hint="vs last month" series={series('bookings')} color="#059669" href="/supplier/bookings" loading={statsLoading} />
           <KpiCard index={3} label="Occupancy rate" value={stats ? `${stats.occupancyRate}%` : undefined} delta={stats?.occupancyDelta ?? 0} hint="vs last month" series={series('occupancy')} color="#d97706" href="/supplier/properties" loading={statsLoading} />
         </div>
 
