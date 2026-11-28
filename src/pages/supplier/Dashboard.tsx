@@ -817,7 +817,7 @@ function AverageStayCard({ nights, delta, loading }: { nights?: number; delta?: 
 
 function ReservationFeed() {
   const { data: bookings, isLoading } = useSupplierBookings();
-  const recent = [...(bookings ?? [])].sort((a, b) => b.checkIn.localeCompare(a.checkIn)).slice(0, 5);
+  const recent = [...(bookings ?? [])].sort((a, b) => b.bookedAt.localeCompare(a.bookedAt)).slice(0, 5);
   const avatarTones = ['bg-emerald-100 text-emerald-700', 'bg-blue-100 text-blue-700', 'bg-amber-100 text-amber-700', 'bg-violet-100 text-violet-700', 'bg-rose-100 text-rose-700'];
 
   return (

@@ -6,7 +6,7 @@ import property4 from '@/assets/supplier/property-4.jpg';
 import property5 from '@/assets/supplier/property-5.jpg';
 import property6 from '@/assets/supplier/property-6.jpg';
 import property7 from '@/assets/supplier/property-7.jpg';
-import { addDays, differenceInCalendarDays, format, isSameDay, startOfDay, subMonths } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, isSameDay, startOfDay, subDays, subMonths } from 'date-fns';
 
 /*
  * Supplier dashboard data layer.
@@ -51,6 +51,7 @@ export interface SupplierBooking {
   propertyPostcode: string;
   checkIn: string;
   checkOut: string;
+  bookedAt: string;
   guests: number;
   extensionNights: number;
   extensionPayout: number;
@@ -131,6 +132,7 @@ function buildMockBookings(): SupplierBooking[] {
       propertyPostcode: property.postcode,
       checkIn: checkIn.toISOString(),
       checkOut: checkOut.toISOString(),
+      bookedAt: new Date(Math.min(subDays(checkIn, 3 + ((i * 11) % 28)).getTime(), Date.now() - (i + 1) * 3_600_000 * 7)).toISOString(),
       guests: 1 + (i % 4),
       extensionNights: ext,
       extensionPayout: ext * nightly,
