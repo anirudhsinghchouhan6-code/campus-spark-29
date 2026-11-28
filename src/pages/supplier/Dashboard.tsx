@@ -721,7 +721,7 @@ function BookingSheet({ booking, currency, today, onClose }: { booking: Supplier
     : [];
   return (
     <Sheet open={!!booking} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full sm:max-w-md">
+      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
         {booking && s && (
           <>
             <SheetHeader>
