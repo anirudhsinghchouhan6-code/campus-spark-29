@@ -474,6 +474,7 @@ function BookingMatrix() {
   useEffect(() => {
     setQuery(urlQuery);
     if (!urlQuery || !bookings) return;
+    setPayment('all');
     const tab = matrixTiles.find((t) => groups[t.key].some((b) => matchesQuery(b, urlQuery)));
     if (tab) setActive(tab.key);
     document.getElementById('booking-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
