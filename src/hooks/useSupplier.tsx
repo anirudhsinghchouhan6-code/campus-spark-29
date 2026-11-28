@@ -79,7 +79,7 @@ const PROPERTIES = [
 ];
 const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
 
-// [checkIn offset, nights, extension nights] relative to today
+// [checkIn offset, originally booked nights, extension nights] relative to today
 const BOOKING_PLAN: [number, number, number][] = [
   [-4, 6, 0], [-2, 9, 2], [-10, 12, 3], [0, 3, 0], [0, 5, 0], [-3, 3, 0],
   [-6, 6, 0], [2, 4, 0], [5, 7, 0], [9, 3, 0], [12, 10, 0], [20, 5, 0],
@@ -92,7 +92,7 @@ function buildMockBookings(): SupplierBooking[] {
     const property = PROPERTIES[i % PROPERTIES.length];
     const guestName = GUESTS[i % GUESTS.length];
     const checkIn = addDays(today, offset);
-    const checkOut = addDays(checkIn, nights);
+    const checkOut = addDays(checkIn, nights + ext);
     const nightly = 85 + ((i * 37) % 90);
     return {
       id: `bk-${i + 1}`,
