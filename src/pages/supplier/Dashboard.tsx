@@ -1336,8 +1336,6 @@ function DashboardFooter() {
       <div className="flex flex-wrap items-center gap-4">
         <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> All systems operational</span>
         <a href="mailto:partners@grhum.com" className="hover:text-zinc-900">Partner support</a>
-        <a href="#" className="hover:text-zinc-900">Terms</a>
-        <a href="#" className="hover:text-zinc-900">Privacy</a>
       </div>
     </footer>
   );
