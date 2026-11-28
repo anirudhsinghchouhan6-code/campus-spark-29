@@ -11,6 +11,15 @@ import {
   BedDouble,
   Building2,
   CalendarClock,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Landmark,
+  Mail,
+  PauseCircle,
+  ShieldCheck,
+  Star,
+  Wallet,
   CalendarX2,
   ChevronDown,
   Download,
@@ -52,6 +61,7 @@ import {
   useSupplierBookings,
   useSupplierProfile,
   useSupplierProperties,
+  useSupplierReviews,
   useSupplierStats,
   useSupplierTrend,
   type PaymentStatus,
@@ -808,7 +818,7 @@ function PropertyPortfolio() {
   const list = (properties ?? []).filter((p) => status === 'all' || p.status === status).slice(0, 6);
 
   return (
-    <motion.section {...fadeUp(0.4)} className={cn(card, 'lg:col-span-8')}>
+    <motion.section id="portfolio" {...fadeUp(0.4)} className={cn(card, 'scroll-mt-20 lg:col-span-8')}>
       <CardHeader
         title="Property portfolio"
         description={properties ? `${properties.filter((p) => p.status === 'active').length} of ${properties.length} listings live` : 'Loading listings…'}
@@ -862,7 +872,16 @@ function PropertyPortfolio() {
                       </div>
                     )}
                   </div>
-                  <div className="mt-3 flex items-center gap-3 text-xs text-zinc-500">
+                  <div className="mt-2.5 flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-1 font-medium text-zinc-900">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {p.rating.toFixed(1)}
+                      <span className="font-normal text-zinc-400">({p.reviewCount})</span>
+                    </span>
+                    <span className="tabular-nums text-zinc-500">
+                      <span className="font-semibold text-zinc-900">{formatMoney(p.nightlyRate, 'GBP').replace('.00', '')}</span> / night
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-3 border-t border-zinc-100 pt-2.5 text-xs text-zinc-500">
                     <span className="flex items-center gap-1">
                       <Users className="h-3.5 w-3.5" /> {p.maxGuests}
                     </span>
@@ -937,9 +956,390 @@ function ReservationFeed() {
   );
 }
 
-/* ---------------- Page ---------------- */
+/* ---------------- Today's schedule ---------------- */
 
 const countGuests = (list: SupplierBooking[]) => list.reduce((sum, b) => sum + b.guests, 0);
+
+function ScheduleList({ title, icon: Icon, time, list, tone, currency }: { title: string; icon: typeof LogIn; time: string; list: SupplierBooking[]; tone: 'amber' | 'violet'; currency: string }) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center justify-between px-5 pb-2 pt-4">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+          <span className={cn('flex h-6 w-6 items-center justify-center rounded-md', tone === 'amber' ? 'bg-orange-50 text-orange-600' : 'bg-violet-50 text-violet-600')}>
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+          {title}
+        </p>
+        <span className="text-xs tabular-nums text-zinc-400">{list.length} stays · {list.reduce((n, b) => n + b.guests, 0)} guests</span>
+      </div>
+      {list.length === 0 ? (
+        <p className="px-5 pb-5 pt-2 text-xs text-zinc-400">Nothing scheduled today.</p>
+      ) : (
+        <ul className="divide-y divide-zinc-100">
+          {list.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 px-5 py-3">
+              <div className="w-12 shrink-0 text-center">
+                <p className="text-sm font-semibold tabular-nums text-zinc-900">{time}</p>
+                <p className="text-[10px] uppercase text-zinc-400">{tone === 'amber' ? 'from' : 'by'}</p>
+              </div>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-600">{initialsOf(b.guestName)}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium text-zinc-900">{b.guestName}</p>
+                <p className="truncate text-xs text-zinc-500">
+                  {b.propertyName} · {b.guests} {b.guests === 1 ? 'guest' : 'guests'} · {b.reference}
+                </p>
+              </div>
+              <div className="hidden text-right sm:block">
+                <p className="text-[13px] font-medium tabular-nums text-zinc-900">{formatMoney(b.payout + b.extensionPayout, currency)}</p>
+                <Badge tone={paymentTone[b.paymentStatus]} className="mt-0.5 capitalize">{b.paymentStatus}</Badge>
+              </div>
+              <Button asChild variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-zinc-400 hover:text-zinc-900">
+                <a href={`mailto:${b.guestEmail}?subject=${encodeURIComponent(`Your stay ${b.reference}`)}`} aria-label={`Email ${b.guestName}`}>
+                  <Mail className="h-4 w-4" />
+                </a>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function TodaySchedule() {
+  const { data: bookings, isLoading } = useSupplierBookings();
+  const { data: profile } = useSupplierProfile();
+  const { today, groups } = useBookingTracker(bookings);
+  const currency = profile?.currency ?? 'GBP';
+  return (
+    <motion.section {...fadeUp(0.2)} className={cn(card, 'flex flex-col lg:col-span-8')}>
+      <CardHeader
+        title="Today's schedule"
+        description={`Arrivals and departures for ${format(today, 'EEEE d MMMM')}`}
+        badge={<LiveDot />}
+        action={
+          <Button asChild variant="outline" size="sm" className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
+            <a href="#booking-tracker">
+              Open dispatch <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </a>
+          </Button>
+        }
+      />
+      {isLoading ? (
+        <div className="space-y-3 p-5">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+        </div>
+      ) : (
+        <div className="grid divide-y divide-zinc-100 md:grid-cols-2 md:divide-x md:divide-y-0">
+          <ScheduleList title="Arrivals" icon={LogIn} time="15:00" list={groups.arriving} tone="amber" currency={currency} />
+          <ScheduleList title="Departures" icon={LogOut} time="11:00" list={groups.leaving} tone="violet" currency={currency} />
+        </div>
+      )}
+      <dl className="mt-auto grid grid-cols-3 divide-x divide-zinc-100 border-t border-zinc-100 bg-zinc-50/60">
+        {[
+          { label: 'Guests in house', value: countGuests(groups.inHouse) },
+          { label: 'Checking out ≤ 7 days', value: groups.ending7.length },
+          { label: 'Arriving next 14 days', value: groups.upcoming.filter((b) => differenceInCalendarDays(new Date(b.checkIn), today) <= 14).length },
+        ].map((m) => (
+          <div key={m.label} className="px-5 py-3">
+            <dt className="text-[11px] text-zinc-500">{m.label}</dt>
+            <dd className="mt-0.5 text-base font-semibold tabular-nums text-zinc-900">{isLoading ? '—' : m.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </motion.section>
+  );
+}
+
+/* ---------------- Action centre ---------------- */
+
+function ActionCentre() {
+  const { data: bookings } = useSupplierBookings();
+  const { data: properties } = useSupplierProperties();
+  const { data: profile } = useSupplierProfile();
+  const currency = profile?.currency ?? 'GBP';
+  const list = bookings ?? [];
+  const pendingConfirm = list.filter((b) => b.status === 'pending');
+  const unsettled = list.filter((b) => b.paymentStatus === 'pending' || b.paymentStatus === 'partial');
+  const paused = (properties ?? []).filter((p) => p.status === 'inactive');
+  const extended = list.filter((b) => b.extensionNights > 0);
+  const items = [
+    { icon: Clock, tone: 'bg-amber-50 text-amber-600', title: 'Bookings awaiting confirmation', detail: pendingConfirm.map((b) => b.reference).join(', ') || 'All confirmed', count: pendingConfirm.length, href: '#booking-tracker' },
+    { icon: Wallet, tone: 'bg-blue-50 text-blue-600', title: 'Settlements outstanding', detail: formatMoney(unsettled.reduce((n, b) => n + b.payout + b.extensionPayout, 0), currency) + ' to be paid out', count: unsettled.length, href: '#payouts' },
+    { icon: PauseCircle, tone: 'bg-zinc-100 text-zinc-600', title: 'Paused listings', detail: paused.map((p) => p.name).join(', ') || 'All listings live', count: paused.length, href: '#portfolio' },
+    { icon: CalendarDays, tone: 'bg-emerald-50 text-emerald-600', title: 'Stay extensions this period', detail: `${extended.reduce((n, b) => n + b.extensionNights, 0)} extra nights booked`, count: extended.length, href: '#booking-tracker' },
+  ];
+  const open = items.filter((i) => i.count > 0 && i.icon !== CalendarDays).length;
+  return (
+    <motion.section {...fadeUp(0.25)} className={cn(card, 'flex flex-col lg:col-span-4')}>
+      <CardHeader title="Action centre" description={open ? `${open} areas need your attention` : 'You are all caught up'} badge={open ? <Badge tone="amber">{open} open</Badge> : <Badge tone="green">Clear</Badge>} />
+      <ul className="flex-1 divide-y divide-zinc-100">
+        {items.map((i) => (
+          <li key={i.title}>
+            <a href={i.href} className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-zinc-50">
+              <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', i.tone)}>
+                <i.icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium text-zinc-900">{i.title}</p>
+                <p className="truncate text-xs text-zinc-500">{i.detail}</p>
+              </div>
+              <span className="min-w-[24px] rounded-md bg-zinc-100 px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-zinc-700">{i.count}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center gap-2 border-t border-zinc-100 px-5 py-3 text-xs text-zinc-500">
+        <ShieldCheck className="h-4 w-4 text-emerald-600" />
+        Compliance documents verified · {profile?.responseRate ?? '—'}% response rate
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Availability calendar ---------------- */
+
+const CALENDAR_DAYS = 14;
+
+function AvailabilityCalendar() {
+  const { data: bookings, isLoading } = useSupplierBookings();
+  const { data: properties } = useSupplierProperties();
+  const { today } = useBookingTracker(bookings);
+  const days = Array.from({ length: CALENDAR_DAYS }, (_, i) => addDays(today, i));
+  const live = (bookings ?? []).filter((b) => b.status !== 'cancelled');
+  const cellFor = (property: string, day: Date) =>
+    live.find((b) => b.propertyName === property && new Date(b.checkIn) <= day && new Date(b.checkOut) > day);
+  const booked = (properties ?? []).filter((p) => p.status === 'active').reduce((n, p) => n + days.filter((d) => cellFor(p.name, d)).length, 0);
+  const capacity = (properties ?? []).filter((p) => p.status === 'active').length * CALENDAR_DAYS || 1;
+
+  return (
+    <motion.section {...fadeUp(0.4)} className={cn(card, 'overflow-hidden')}>
+      <CardHeader
+        title="Availability calendar"
+        description={`Next ${CALENDAR_DAYS} nights across your portfolio · ${Math.round((booked / capacity) * 100)}% booked`}
+        action={
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-600" /> Booked</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-200" /> Pending</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-zinc-200 bg-white" /> Available</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-zinc-200" /> Paused</span>
+          </div>
+        }
+      />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-xs">
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-10 w-52 border-b border-zinc-100 bg-white px-5 py-2.5 text-left font-medium text-zinc-500">Property</th>
+              {days.map((d, i) => (
+                <th key={i} className={cn('border-b border-zinc-100 px-0.5 py-2 text-center font-medium', i === 0 ? 'text-emerald-700' : 'text-zinc-500')}>
+                  <span className="block text-[10px] uppercase">{format(d, 'EEE')}</span>
+                  <span className={cn('mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums', i === 0 && 'bg-emerald-600 text-white')}>{format(d, 'd')}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading || !properties
+              ? [...Array(5)].map((_, r) => (
+                  <tr key={r}>
+                    <td colSpan={CALENDAR_DAYS + 1} className="px-5 py-2">
+                      <Skeleton className="h-6 w-full" />
+                    </td>
+                  </tr>
+                ))
+              : properties.map((p) => (
+                  <tr key={p.id}>
+                    <td className="sticky left-0 z-10 border-b border-zinc-100 bg-white px-5 py-2">
+                      <div className="flex items-center gap-2.5">
+                        <img src={p.image} alt="" className="h-7 w-9 rounded object-cover" />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium text-zinc-900">{p.name}</p>
+                          <p className="text-[11px] text-zinc-400">{formatMoney(p.nightlyRate, 'GBP').replace('.00', '')}/night</p>
+                        </div>
+                      </div>
+                    </td>
+                    {days.map((d, i) => {
+                      const b = p.status === 'active' ? cellFor(p.name, d) : undefined;
+                      const starts = b && differenceInCalendarDays(new Date(b.checkIn), d) === 0;
+                      return (
+                        <td key={i} className="border-b border-zinc-100 px-0.5 py-2">
+                          <div
+                            title={b ? `${b.guestName} · ${b.reference}` : p.status === 'active' ? 'Available' : 'Listing paused'}
+                            className={cn(
+                              'h-7 rounded',
+                              p.status !== 'active'
+                                ? 'bg-zinc-100 bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,rgba(161,161,170,0.25)_4px,rgba(161,161,170,0.25)_6px)]'
+                                : b
+                                  ? b.status === 'pending' ? 'bg-emerald-200' : 'bg-emerald-600'
+                                  : 'border border-dashed border-zinc-200 bg-white',
+                              starts && 'ring-2 ring-inset ring-emerald-900/30',
+                            )}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+          </tbody>
+        </table>
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Payouts ---------------- */
+
+function Payouts() {
+  const { data: bookings, isLoading } = useSupplierBookings();
+  const { data: profile } = useSupplierProfile();
+  const currency = profile?.currency ?? 'GBP';
+  const list = (bookings ?? []).filter((b) => b.status !== 'cancelled');
+  const sum = (f: (b: SupplierBooking) => boolean) => list.filter(f).reduce((n, b) => n + b.payout + b.extensionPayout, 0);
+  const settled = sum((b) => b.paymentStatus === 'paid');
+  const awaiting = sum((b) => b.paymentStatus === 'pending' || b.paymentStatus === 'partial');
+  const refunded = sum((b) => b.paymentStatus === 'refunded');
+  const total = settled + awaiting + refunded || 1;
+  const now = new Date();
+  const nextPayout = addDays(now, ((5 - now.getDay() + 7) % 7) || 7);
+  const recent = list
+    .filter((b) => b.paymentStatus === 'paid')
+    .sort((a, b) => b.checkIn.localeCompare(a.checkIn))
+    .slice(0, 4);
+  const segments = [
+    { label: 'Settled', value: settled, color: 'bg-emerald-600' },
+    { label: 'Awaiting', value: awaiting, color: 'bg-amber-400' },
+    { label: 'Refunded', value: refunded, color: 'bg-red-400' },
+  ];
+
+  return (
+    <motion.section id="payouts" {...fadeUp(0.45)} className={cn(card, 'scroll-mt-20 flex flex-col lg:col-span-5')}>
+      <CardHeader title="Payouts & settlements" description="Settlement status across active bookings" />
+      <div className="p-5">
+        <div className="rounded-lg border border-zinc-200 bg-zinc-50/60 p-4">
+          <p className="text-xs font-medium text-zinc-500">Next payout · {format(nextPayout, 'EEE d MMM')}</p>
+          {isLoading ? <Skeleton className="mt-2 h-8 w-32" /> : <p className="mt-1 text-[26px] font-semibold tracking-tight tabular-nums text-zinc-900">{formatMoney(awaiting, currency)}</p>}
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500">
+            <Landmark className="h-3.5 w-3.5" /> {profile?.payoutAccount ?? '—'}
+          </p>
+        </div>
+        <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-zinc-100">
+          {segments.map((s) => (
+            <motion.div key={s.label} className={s.color} initial={{ width: 0 }} animate={{ width: `${(s.value / total) * 100}%` }} transition={{ duration: 0.8 }} />
+          ))}
+        </div>
+        <dl className="mt-3 grid grid-cols-3 gap-2">
+          {segments.map((s) => (
+            <div key={s.label}>
+              <dt className="flex items-center gap-1.5 text-[11px] text-zinc-500"><span className={cn('h-2 w-2 rounded-full', s.color)} /> {s.label}</dt>
+              <dd className="mt-0.5 text-[13px] font-semibold tabular-nums text-zinc-900">{formatMoney(s.value, currency)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="border-t border-zinc-100">
+        <p className="px-5 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Recently settled</p>
+        <ul className="divide-y divide-zinc-100">
+          {recent.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 px-5 py-2.5">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] text-zinc-900">{b.reference} · {b.guestName}</p>
+                <p className="truncate text-[11px] text-zinc-500">{b.propertyName}</p>
+              </div>
+              <p className="text-[13px] font-medium tabular-nums text-zinc-900">{formatMoney(b.payout + b.extensionPayout, currency)}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Guest reviews ---------------- */
+
+function Stars({ value, className }: { value: number; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-0.5', className)}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star key={i} className={cn('h-3.5 w-3.5', i <= Math.round(value) ? 'fill-amber-400 text-amber-400' : 'fill-zinc-200 text-zinc-200')} />
+      ))}
+    </span>
+  );
+}
+
+function GuestReviews() {
+  const { data: reviews, isLoading } = useSupplierReviews();
+  const { data: properties } = useSupplierProperties();
+  const { data: stats } = useSupplierStats();
+  const count = (properties ?? []).reduce((n, p) => n + p.reviewCount, 0);
+  const avg = count ? (properties ?? []).reduce((n, p) => n + p.rating * p.reviewCount, 0) / count : 0;
+
+  return (
+    <motion.section {...fadeUp(0.5)} className={cn(card, 'flex flex-col lg:col-span-7')}>
+      <CardHeader title="Guest reviews" description="What guests are saying about your stays" />
+      <div className="grid flex-1 gap-0 md:grid-cols-[220px_1fr]">
+        <div className="border-b border-zinc-100 p-5 md:border-b-0 md:border-r">
+          <p className="text-4xl font-semibold tracking-tight tabular-nums text-zinc-900">{avg ? avg.toFixed(2) : '—'}</p>
+          <Stars value={avg} className="mt-2" />
+          <p className="mt-1 text-xs text-zinc-500">{count} verified reviews</p>
+          <div className="mt-4 space-y-1.5">
+            {(stats?.ratingBreakdown ?? [0, 0, 0, 0, 0]).map((pct, i) => (
+              <div key={i} className="flex items-center gap-2 text-[11px] text-zinc-500">
+                <span className="w-3 tabular-nums">{5 - i}</span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
+                  <motion.div className="h-full rounded-full bg-amber-400" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, delay: i * 0.05 }} />
+                </div>
+                <span className="w-8 text-right tabular-nums">{pct}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <ul className="divide-y divide-zinc-100">
+          {isLoading
+            ? [...Array(3)].map((_, i) => (
+                <li key={i} className="p-5">
+                  <Skeleton className="h-12 w-full" />
+                </li>
+              ))
+            : (reviews ?? []).slice(0, 4).map((r) => (
+                <li key={r.id} className="px-5 py-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[10px] font-semibold text-zinc-600">{initialsOf(r.guestName)}</span>
+                      <p className="truncate text-[13px] font-medium text-zinc-900">
+                        {r.guestName} <span className="font-normal text-zinc-400">· {r.propertyName}</span>
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[11px] text-zinc-400">{formatDistanceToNowStrict(new Date(r.createdAt), { addSuffix: true })}</span>
+                  </div>
+                  <Stars value={r.rating} className="mt-1.5" />
+                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">“{r.comment}”</p>
+                </li>
+              ))}
+        </ul>
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Footer ---------------- */
+
+function DashboardFooter() {
+  return (
+    <footer className="flex flex-col gap-3 border-t border-zinc-200 pt-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+      <p>© {new Date().getFullYear()} Grhum Limited · Supplier Partner Portal</p>
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> All systems operational</span>
+        <a href="mailto:partners@grhum.com" className="hover:text-zinc-900">Partner support</a>
+        <a href="#" className="hover:text-zinc-900">Terms</a>
+        <a href="#" className="hover:text-zinc-900">Privacy</a>
+      </div>
+    </footer>
+  );
+}
+
+/* ---------------- Page ---------------- */
 
 export default function SupplierDashboard() {
   const { data: stats, isLoading: statsLoading } = useSupplierStats();
@@ -950,8 +1350,12 @@ export default function SupplierDashboard() {
   const currency = profile?.currency ?? 'GBP';
   const series = (key: 'bookings' | 'payout' | 'occupancy') => (trend ?? []).slice(-8).map((p) => p[key]);
   const thisMonth = trend?.[trend.length - 1];
+  // Cumulative arrivals over the next 14 days, ending at the KPI value.
   const upcomingByDay = Array.from({ length: 14 }, (_, i) =>
-    (bookings ?? []).filter((b) => b.status !== 'cancelled' && differenceInCalendarDays(new Date(b.checkIn), today) === i + 1).length,
+    (bookings ?? []).filter((b) => {
+      const d = differenceInCalendarDays(new Date(b.checkIn), today);
+      return b.status !== 'cancelled' && d > 0 && d <= i + 1;
+    }).length,
   );
 
   return (
@@ -972,16 +1376,30 @@ export default function SupplierDashboard() {
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <TodaySchedule />
+          <ActionCentre />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <PerformanceTrend />
           <PortfolioHealth />
         </div>
 
         <BookingMatrix />
 
+        <AvailabilityCalendar />
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <Payouts />
+          <GuestReviews />
+        </div>
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <PropertyPortfolio />
           <ReservationFeed />
         </div>
+
+        <DashboardFooter />
       </div>
     </SupplierLayout>
   );

@@ -25,6 +25,11 @@ export interface SupplierProfile {
   partnerId: string;
   isVerified: boolean;
   currency: string;
+  contactName: string;
+  contactEmail: string;
+  payoutAccount: string;
+  memberSince: string;
+  responseRate: number;
 }
 
 export type PropertyStatus = 'active' | 'inactive';
@@ -39,7 +44,19 @@ export interface SupplierProperty {
   beds: number;
   baths: number;
   occupancy: number;
+  rating: number;
+  reviewCount: number;
+  nightlyRate: number;
   status: PropertyStatus;
+}
+
+export interface SupplierReview {
+  id: string;
+  guestName: string;
+  propertyName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
 }
 
 export interface SupplierBooking {
@@ -72,6 +89,7 @@ export interface SupplierStats {
   occupancyDelta: number;
   avgStayNights: number;
   avgStayDelta: number;
+  ratingBreakdown: number[];
 }
 
 export interface SupplierTrendPoint {
@@ -89,6 +107,7 @@ export interface SupplierApi {
   getProperties(): Promise<SupplierProperty[]>;
   getBookings(): Promise<SupplierBooking[]>;
   getTrend(period: TrendPeriod): Promise<SupplierTrendPoint[]>;
+  getReviews(): Promise<SupplierReview[]>;
 }
 
 const delay = <T,>(value: T, ms = 600) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
@@ -99,13 +118,13 @@ const GUESTS = [
   'Grace Walker', 'Mia Thompson',
 ];
 const PROPERTIES: SupplierProperty[] = [
-  { id: 'p-1', occupancy: 96, name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH', image: property1, maxGuests: 4, beds: 2, baths: 1, status: 'active' },
-  { id: 'p-2', occupancy: 91, name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB', image: property2, maxGuests: 4, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-3', occupancy: 88, name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE', image: property3, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-4', occupancy: 0, name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX', image: property4, maxGuests: 2, beds: 1, baths: 1, status: 'inactive' },
-  { id: 'p-5', occupancy: 84, name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN', image: property5, maxGuests: 4, beds: 2, baths: 2, status: 'active' },
-  { id: 'p-6', occupancy: 93, name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN', image: property6, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-7', occupancy: 0, name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
+  { id: 'p-1', rating: 4.9, reviewCount: 128, nightlyRate: 145, occupancy: 96, name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH', image: property1, maxGuests: 4, beds: 2, baths: 1, status: 'active' },
+  { id: 'p-2', rating: 4.8, reviewCount: 96, nightlyRate: 165, occupancy: 91, name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB', image: property2, maxGuests: 4, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-3', rating: 4.7, reviewCount: 74, nightlyRate: 185, occupancy: 88, name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE', image: property3, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-4', rating: 4.5, reviewCount: 22, nightlyRate: 95, occupancy: 0, name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX', image: property4, maxGuests: 2, beds: 1, baths: 1, status: 'inactive' },
+  { id: 'p-5', rating: 4.6, reviewCount: 58, nightlyRate: 120, occupancy: 84, name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN', image: property5, maxGuests: 4, beds: 2, baths: 2, status: 'active' },
+  { id: 'p-6', rating: 4.9, reviewCount: 41, nightlyRate: 210, occupancy: 93, name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN', image: property6, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-7', rating: 4.4, reviewCount: 12, nightlyRate: 110, occupancy: 0, name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
 ];
 const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
 
@@ -156,6 +175,26 @@ function buildMockTrend(period: TrendPeriod): SupplierTrendPoint[] {
   });
 }
 
+const REVIEW_COMMENTS: [number, string][] = [
+  [5, 'Spotless flat, great location and the check-in instructions were crystal clear.'],
+  [5, 'Felt like home. Fast Wi-Fi and a really comfortable bed — would book again.'],
+  [4, 'Lovely space and quick replies from the host. Street noise at night was a little loud.'],
+  [5, 'Perfect for our work trip. Kitchen had everything we needed.'],
+  [4, 'Great value for the area. Towels could be refreshed more often on long stays.'],
+  [5, 'Beautiful views and a seamless extension when our plans changed.'],
+];
+
+function buildMockReviews(): SupplierReview[] {
+  return REVIEW_COMMENTS.map(([rating, comment], i) => ({
+    id: `rv-${i + 1}`,
+    guestName: GUESTS[(i * 5 + 2) % GUESTS.length],
+    propertyName: PROPERTIES[(i * 2) % PROPERTIES.length].name,
+    rating,
+    comment,
+    createdAt: subDays(new Date(), 1 + i * 3).toISOString(),
+  }));
+}
+
 export const mockSupplierApi: SupplierApi = {
   getProfile: () =>
     delay({
@@ -165,6 +204,11 @@ export const mockSupplierApi: SupplierApi = {
       partnerId: '1705',
       isVerified: true,
       currency: 'GBP',
+      contactName: 'Grace Lawson',
+      contactEmail: 'partners@testcompany.co.uk',
+      payoutAccount: 'Barclays •••• 4821',
+      memberSince: '2023-03-14',
+      responseRate: 98,
     }, 200),
   getStats: () => {
     const bookings = buildMockBookings();
@@ -185,11 +229,13 @@ export const mockSupplierApi: SupplierApi = {
       avgStayNights:
         Math.round((bookings.reduce((sum, b) => sum + nightsBetween(b.checkIn, b.checkOut), 0) / bookings.length) * 10) / 10,
       avgStayDelta: 8,
+      ratingBreakdown: [78, 16, 4, 1, 1],
     });
   },
   getProperties: () => delay(PROPERTIES, 500),
   getBookings: () => delay(buildMockBookings(), 900),
   getTrend: (period) => delay(buildMockTrend(period), 700),
+  getReviews: () => delay(buildMockReviews(), 650),
 };
 
 const supplierApi: SupplierApi = mockSupplierApi;
@@ -216,6 +262,10 @@ export function useSupplierBookings() {
 
 export function useSupplierTrend(period: TrendPeriod) {
   return useQuery({ queryKey: ['supplier', 'trend', period], queryFn: () => supplierApi.getTrend(period) });
+}
+
+export function useSupplierReviews() {
+  return useQuery({ queryKey: ['supplier', 'reviews'], queryFn: () => supplierApi.getReviews() });
 }
 
 /* ---------- Derived booking tracker helpers ---------- */
