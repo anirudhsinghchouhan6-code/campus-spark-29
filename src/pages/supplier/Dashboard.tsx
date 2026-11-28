@@ -528,6 +528,22 @@ function BookingMatrix() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlQuery, bookings]);
 
+  const exportCsv = () => {
+    const header = ['Reference', 'Guest', 'Email', 'Property', 'City', 'Postcode', 'Check-in', 'Check-out', 'Guests', 'Extension nights', 'Payout', 'Settlement', 'Status'];
+    const lines = rows.map((b) => [
+      b.reference, b.guestName, b.guestEmail, b.propertyName, b.propertyCity, b.propertyPostcode,
+      b.checkIn.slice(0, 10), b.checkOut.slice(0, 10), b.guests, b.extensionNights,
+      (b.payout + b.extensionPayout).toFixed(2), b.paymentStatus, b.status,
+    ]);
+    const csv = [header, ...lines].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bookings-${active}-${format(today, 'yyyy-MM-dd')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const total = groups.all.length || 1;
 
   return (
@@ -607,7 +623,7 @@ function BookingMatrix() {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline" size="sm" className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length} className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
             <Download className="mr-1.5 h-3.5 w-3.5" /> Export
           </Button>
         </div>
