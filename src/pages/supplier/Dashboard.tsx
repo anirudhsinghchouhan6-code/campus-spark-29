@@ -1107,8 +1107,11 @@ function AvailabilityCalendar() {
   const { today } = useBookingTracker(bookings);
   const days = Array.from({ length: CALENDAR_DAYS }, (_, i) => addDays(today, i));
   const live = (bookings ?? []).filter((b) => b.status !== 'cancelled');
+  // When stays overlap, show the most recent check-in so new arrivals stay visible.
   const cellFor = (property: string, day: Date) =>
-    live.find((b) => b.propertyName === property && new Date(b.checkIn) <= day && new Date(b.checkOut) > day);
+    live
+      .filter((b) => b.propertyName === property && new Date(b.checkIn) <= day && new Date(b.checkOut) > day)
+      .sort((a, b) => b.checkIn.localeCompare(a.checkIn))[0];
   const booked = (properties ?? []).filter((p) => p.status === 'active').reduce((n, p) => n + days.filter((d) => cellFor(p.name, d)).length, 0);
   const capacity = (properties ?? []).filter((p) => p.status === 'active').length * CALENDAR_DAYS || 1;
 
