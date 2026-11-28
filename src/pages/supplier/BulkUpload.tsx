@@ -60,7 +60,7 @@ interface ImportRecord {
   failed: number;
 }
 
-const initialHistory: ImportRecord[] = [
+const importHistory: ImportRecord[] = [
   { id: 'imp-3', file: 'q3-new-listings.csv', at: subDays(new Date(), 12), rows: 4, imported: 4, failed: 0 },
   { id: 'imp-2', file: 'york-liverpool.csv', at: subDays(new Date(), 41), rows: 3, imported: 2, failed: 1 },
   { id: 'imp-1', file: 'portfolio-initial.csv', at: subDays(new Date(), 186), rows: 5, imported: 5, failed: 0 },
@@ -110,7 +110,7 @@ export default function SupplierBulkUpload() {
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [publish, setPublish] = useState(false);
   const [result, setResult] = useState<ImportRecord | null>(null);
-  const [history, setHistory] = useState(initialHistory);
+  const [history, setHistory] = useState(importHistory);
 
   const existingNames = (properties ?? []).map((p) => p.name);
   const step = result ? steps.length : file ? 1 : 0;
@@ -169,7 +169,8 @@ export default function SupplierBulkUpload() {
       onSuccess: (created) => {
         const record = { id: `imp-${Date.now()}`, file: file?.name ?? 'upload.csv', at: new Date(), rows: rows.length, imported: created.length, failed: invalid };
         setResult(record);
-        setHistory((h) => [record, ...h]);
+        importHistory.unshift(record);
+        setHistory([...importHistory]);
         toast.success(`${created.length} propert${created.length === 1 ? 'y' : 'ies'} imported`);
       },
       onError: () => toast.error('Import failed, please try again'),
