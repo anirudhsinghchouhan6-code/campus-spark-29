@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { differenceInCalendarDays, format } from 'date-fns';
@@ -375,6 +375,8 @@ function ManageSheet({
 }) {
   const update = useUpdateProperty();
   const [rate, setRate] = useState('');
+  const propertyId = property?.id;
+  useEffect(() => setRate(''), [propertyId]);
   const upcoming = bookings.filter((b) => new Date(b.checkOut) > today).sort((a, b) => a.checkIn.localeCompare(b.checkIn));
   const revenue = bookings.reduce((n, b) => n + b.payout + b.extensionPayout, 0);
 
