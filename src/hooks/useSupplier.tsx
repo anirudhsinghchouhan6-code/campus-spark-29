@@ -27,6 +27,7 @@ export interface SupplierBooking {
   guestEmail: string;
   propertyName: string;
   propertyCity: string;
+  propertyPostcode: string;
   checkIn: string;
   checkOut: string;
   guests: number;
@@ -69,13 +70,13 @@ const GUESTS = [
   'Grace Walker', 'Mia Thompson',
 ];
 const PROPERTIES = [
-  { name: 'Riverside Loft', city: 'London' },
-  { name: 'Canary View Suites', city: 'London' },
-  { name: 'Old Town Apartment', city: 'Edinburgh' },
-  { name: 'Harbourside Studio', city: 'Bristol' },
-  { name: 'Northern Quarter Flat', city: 'Manchester' },
-  { name: 'Castle Mews House', city: 'York' },
-  { name: 'Baltic Triangle Loft', city: 'Liverpool' },
+  { name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH' },
+  { name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB' },
+  { name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE' },
+  { name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX' },
+  { name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN' },
+  { name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN' },
+  { name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH' },
 ];
 const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
 
@@ -101,6 +102,7 @@ function buildMockBookings(): SupplierBooking[] {
       guestEmail: `${guestName.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`,
       propertyName: property.name,
       propertyCity: property.city,
+      propertyPostcode: property.postcode,
       checkIn: checkIn.toISOString(),
       checkOut: checkOut.toISOString(),
       guests: 1 + (i % 4),

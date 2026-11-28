@@ -396,7 +396,9 @@ function tileCaption(key: TrackerKey, list: SupplierBooking[], today: Date, curr
 
 function matchesQuery(b: SupplierBooking, query: string) {
   const q = query.trim().toLowerCase();
-  return !q || [b.reference, b.guestName, b.propertyName, b.propertyCity].some((v) => v.toLowerCase().includes(q));
+  return !q || [b.reference, b.guestName, b.propertyName, b.propertyCity, b.propertyPostcode].some((v) =>
+      v.toLowerCase().includes(q),
+    );
 }
 
 function BookingTracker() {
