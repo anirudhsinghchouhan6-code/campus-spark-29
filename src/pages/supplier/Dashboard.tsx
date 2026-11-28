@@ -785,6 +785,7 @@ function BookingTrend() {
                 }}
                 formatter={(value: number, name: string) => (name === 'Your payout' ? formatMoney(value, currency) : value)}
               />
+              <Bar yAxisId="left" dataKey="bookings" name="Bookings count" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={22} />
               <Area
                 yAxisId="right"
                 type="monotone"
@@ -796,7 +797,6 @@ function BookingTrend() {
                 dot={{ r: 3, fill: '#3b82f6', strokeWidth: 0 }}
                 activeDot={{ r: 5 }}
               />
-              <Bar yAxisId="left" dataKey="bookings" name="Bookings count" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={22} />
             </ComposedChart>
           </ResponsiveContainer>
         )}
