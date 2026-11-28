@@ -39,6 +39,7 @@ import { SupplierLayout } from '@/components/supplier/SupplierLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -449,6 +450,7 @@ function BookingMatrix() {
   const { today, groups } = useBookingTracker(bookings);
   const [active, setActive] = useState<TrackerKey>('inHouse');
   const [payment, setPayment] = useState<'all' | PaymentStatus>('all');
+  const [selected, setSelected] = useState<SupplierBooking | null>(null);
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
   const [query, setQuery] = useState(urlQuery);
@@ -679,11 +681,13 @@ function BookingMatrix() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setSelected(b)}>
                             <Eye className="mr-2 h-4 w-4" /> View booking
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <MessageSquare className="mr-2 h-4 w-4" /> Message guest
+                          <DropdownMenuItem asChild>
+                            <a href={`mailto:${b.guestEmail}?subject=${encodeURIComponent(`Your stay ${b.reference}`)}`}>
+                              <MessageSquare className="mr-2 h-4 w-4" /> Message guest
+                            </a>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -695,7 +699,52 @@ function BookingMatrix() {
           </TableBody>
         </Table>
       </div>
+      <BookingSheet booking={selected} currency={currency} today={today} onClose={() => setSelected(null)} />
     </motion.section>
+  );
+}
+
+function BookingSheet({ booking, currency, today, onClose }: { booking: SupplierBooking | null; currency: string; today: Date; onClose: () => void }) {
+  const s = booking && stayStatus(booking, today);
+  const rows: [string, React.ReactNode][] = booking
+    ? [
+        ['Guest', `${booking.guestName} · ${booking.guests} guest${booking.guests > 1 ? 's' : ''}`],
+        ['Email', booking.guestEmail],
+        ['Property', `${booking.propertyName}, ${booking.propertyCity} ${booking.propertyPostcode}`],
+        ['Check-in', format(new Date(booking.checkIn), 'EEE d MMM yyyy')],
+        ['Check-out', format(new Date(booking.checkOut), 'EEE d MMM yyyy')],
+        ['Booked on', format(new Date(booking.bookedAt), 'd MMM yyyy, HH:mm')],
+        ['Extensions', booking.extensionNights ? `+${booking.extensionNights} nights (${formatMoney(booking.extensionPayout, currency)})` : 'None'],
+        ['Your payout', formatMoney(booking.payout + booking.extensionPayout, currency)],
+        ['Settlement', <Pill key="p" className={paymentStyles[booking.paymentStatus]}>{booking.paymentStatus}</Pill>],
+      ]
+    : [];
+  return (
+    <Sheet open={!!booking} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-full sm:max-w-md">
+        {booking && s && (
+          <>
+            <SheetHeader>
+              <SheetTitle className="font-sans">Booking {booking.reference}</SheetTitle>
+              <SheetDescription className={s.className}>{s.label}</SheetDescription>
+            </SheetHeader>
+            <dl className="mt-6 divide-y divide-slate-100 text-sm">
+              {rows.map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-slate-500">{k}</dt>
+                  <dd className="text-right font-medium text-slate-900">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <Button asChild className="mt-6 w-full bg-emerald-600 hover:bg-emerald-700">
+              <a href={`mailto:${booking.guestEmail}?subject=${encodeURIComponent(`Your stay ${booking.reference}`)}`}>
+                <MessageSquare className="mr-2 h-4 w-4" /> Message guest
+              </a>
+            </Button>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
 
