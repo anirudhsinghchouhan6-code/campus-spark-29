@@ -74,6 +74,8 @@ export interface SupplierBooking {
   extensionNights: number;
   extensionPayout: number;
   payout: number;
+  /** Amount of `payout + extensionPayout` already settled to the supplier. */
+  paidAmount: number;
   paymentStatus: PaymentStatus;
   status: BookingStatus;
 }
@@ -143,6 +145,8 @@ function buildMockBookings(): SupplierBooking[] {
     const checkIn = addDays(today, offset);
     const checkOut = addDays(checkIn, nights + ext);
     const nightly = 85 + ((i * 37) % 90);
+    const paymentStatus = PAYMENTS[i % PAYMENTS.length];
+    const gross = (nights + ext) * nightly;
     return {
       id: `bk-${i + 1}`,
       reference: `GR-${(24810 + i * 7).toString()}`,
@@ -158,7 +162,8 @@ function buildMockBookings(): SupplierBooking[] {
       extensionNights: ext,
       extensionPayout: ext * nightly,
       payout: nights * nightly,
-      paymentStatus: PAYMENTS[i % PAYMENTS.length],
+      paidAmount: paymentStatus === 'paid' ? gross : paymentStatus === 'partial' ? Math.round(gross * 0.4) : 0,
+      paymentStatus,
       status: offset > 15 && i % 2 === 0 ? 'pending' : 'confirmed',
     };
   });

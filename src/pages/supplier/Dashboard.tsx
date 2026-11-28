@@ -1065,7 +1065,7 @@ function ActionCentre() {
   const extended = list.filter((b) => b.extensionNights > 0);
   const items = [
     { icon: Clock, tone: 'bg-amber-50 text-amber-600', title: 'Bookings awaiting confirmation', detail: pendingConfirm.map((b) => b.reference).join(', ') || 'All confirmed', count: pendingConfirm.length, href: '#booking-tracker' },
-    { icon: Wallet, tone: 'bg-blue-50 text-blue-600', title: 'Settlements outstanding', detail: formatMoney(unsettled.reduce((n, b) => n + b.payout + b.extensionPayout, 0), currency) + ' to be paid out', count: unsettled.length, href: '#payouts' },
+    { icon: Wallet, tone: 'bg-blue-50 text-blue-600', title: 'Settlements outstanding', detail: formatMoney(unsettled.reduce((n, b) => n + b.payout + b.extensionPayout - b.paidAmount, 0), currency) + ' to be paid out', count: unsettled.length, href: '#payouts' },
     { icon: PauseCircle, tone: 'bg-zinc-100 text-zinc-600', title: 'Paused listings', detail: paused.map((p) => p.name).join(', ') || 'All listings live', count: paused.length, href: '#portfolio' },
     { icon: CalendarDays, tone: 'bg-emerald-50 text-emerald-600', title: 'Stay extensions this period', detail: `${extended.reduce((n, b) => n + b.extensionNights, 0)} extra nights booked`, count: extended.length, href: '#booking-tracker' },
   ];
@@ -1195,10 +1195,11 @@ function Payouts() {
   const { data: profile } = useSupplierProfile();
   const currency = profile?.currency ?? 'GBP';
   const list = (bookings ?? []).filter((b) => b.status !== 'cancelled');
-  const sum = (f: (b: SupplierBooking) => boolean) => list.filter(f).reduce((n, b) => n + b.payout + b.extensionPayout, 0);
-  const settled = sum((b) => b.paymentStatus === 'paid');
-  const awaiting = sum((b) => b.paymentStatus === 'pending' || b.paymentStatus === 'partial');
-  const refunded = sum((b) => b.paymentStatus === 'refunded');
+  const gross = (b: SupplierBooking) => b.payout + b.extensionPayout;
+  const sum = (f: (b: SupplierBooking) => number) => list.reduce((n, b) => n + f(b), 0);
+  const settled = sum((b) => (b.paymentStatus === 'refunded' ? 0 : b.paidAmount));
+  const awaiting = sum((b) => (b.paymentStatus === 'pending' || b.paymentStatus === 'partial' ? gross(b) - b.paidAmount : 0));
+  const refunded = sum((b) => (b.paymentStatus === 'refunded' ? gross(b) : 0));
   const total = settled + awaiting + refunded || 1;
   const now = new Date();
   const nextPayout = addDays(now, ((5 - now.getDay() + 7) % 7) || 7);
