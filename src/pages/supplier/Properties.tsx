@@ -500,6 +500,7 @@ const emptyForm = { name: '', city: '', postcode: '', maxGuests: '2', beds: '1',
 
 function AddPropertySheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const create = useCreateProperties();
+  const { data: existing } = useSupplierProperties();
   const [form, setForm] = useState(emptyForm);
   const [publish, setPublish] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof typeof emptyForm, string>>>({});
@@ -518,6 +519,8 @@ function AddPropertySheet({ open, onClose }: { open: boolean; onClose: () => voi
     e.preventDefault();
     const next: typeof errors = {};
     (['name', 'city', 'postcode'] as const).forEach((k) => !form[k].trim() && (next[k] = 'Required'));
+    const name = form.name.trim().toLowerCase();
+    if (name && existing?.some((p) => p.name.toLowerCase() === name)) next.name = 'A listing with this name already exists';
     (['maxGuests', 'beds', 'baths', 'nightlyRate'] as const).forEach((k) => {
       const n = Number(form[k]);
       if (!form[k] || !Number.isFinite(n) || n <= 0) next[k] = 'Must be above 0';
