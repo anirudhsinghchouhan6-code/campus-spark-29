@@ -1163,7 +1163,7 @@ function AvailabilityCalendar() {
                       </div>
                     </td>
                     {days.map((d, i) => {
-                      const b = p.status === 'active' ? cellFor(p.name, d) : undefined;
+                      const b = cellFor(p.name, d);
                       const starts = b && differenceInCalendarDays(new Date(b.checkIn), d) === 0;
                       return (
                         <td key={i} className="border-b border-zinc-100 px-0.5 py-2">
@@ -1171,10 +1171,10 @@ function AvailabilityCalendar() {
                             title={b ? `${b.guestName} · ${b.reference}` : p.status === 'active' ? 'Available' : 'Listing paused'}
                             className={cn(
                               'h-7 rounded',
-                              p.status !== 'active'
-                                ? 'bg-zinc-100 bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,rgba(161,161,170,0.25)_4px,rgba(161,161,170,0.25)_6px)]'
-                                : b
-                                  ? b.status === 'pending' ? 'bg-emerald-200' : 'bg-emerald-600'
+                              b
+                                ? b.status === 'pending' ? 'bg-emerald-200' : 'bg-emerald-600'
+                                : p.status !== 'active'
+                                  ? 'bg-zinc-100 bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,rgba(161,161,170,0.25)_4px,rgba(161,161,170,0.25)_6px)]'
                                   : 'border border-dashed border-zinc-200 bg-white',
                               starts && 'ring-2 ring-inset ring-emerald-900/30',
                             )}
