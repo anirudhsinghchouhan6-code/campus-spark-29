@@ -799,6 +799,8 @@ function BookingTrend() {
 
 /* ---------------- Page ---------------- */
 
+const countGuests = (list: SupplierBooking[]) => list.reduce((sum, b) => sum + b.guests, 0);
+
 export default function SupplierDashboard() {
   const { data: stats, isLoading: statsLoading } = useSupplierStats();
   const { data: bookings, isLoading: bookingsLoading } = useSupplierBookings();
@@ -807,7 +809,11 @@ export default function SupplierDashboard() {
   return (
     <SupplierLayout>
       <div className="mx-auto max-w-[1600px] space-y-6">
-        <Hero inHouse={groups.inHouse.length} arriving={groups.arriving.length} leaving={groups.leaving.length} />
+        <Hero
+          inHouse={countGuests(groups.inHouse)}
+          arriving={countGuests(groups.arriving)}
+          leaving={countGuests(groups.leaving)}
+        />
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <StatCard
