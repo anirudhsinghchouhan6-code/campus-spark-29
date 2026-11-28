@@ -571,6 +571,7 @@ function BookingTracker() {
                     <TableCell className="whitespace-nowrap text-xs">{format(new Date(b.checkOut), 'd MMM yyyy')}</TableCell>
                     <TableCell className="min-w-[110px] text-xs">
                       <span className="font-medium text-slate-800">{nights} nights</span>
+                      {elapsed > 0 && <span className="text-slate-500"> · {elapsed} done</span>}
                       <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                         <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(elapsed / nights) * 100}%` }} />
                       </div>
