@@ -542,7 +542,7 @@ function BookingMatrix() {
     const header = ['Reference', 'Guest', 'Email', 'Property', 'City', 'Postcode', 'Check-in', 'Check-out', 'Guests', 'Extension nights', 'Payout', 'Settlement', 'Status'];
     const lines = rows.map((b) => [
       b.reference, b.guestName, b.guestEmail, b.propertyName, b.propertyCity, b.propertyPostcode,
-      b.checkIn.slice(0, 10), b.checkOut.slice(0, 10), b.guests, b.extensionNights,
+      format(new Date(b.checkIn), 'yyyy-MM-dd'), format(new Date(b.checkOut), 'yyyy-MM-dd'), b.guests, b.extensionNights,
       (b.payout + b.extensionPayout).toFixed(2), b.paymentStatus, b.status,
     ]);
     const csv = [header, ...lines].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
