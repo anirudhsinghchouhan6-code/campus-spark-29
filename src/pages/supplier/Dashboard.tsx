@@ -393,7 +393,7 @@ function PortfolioHealth() {
 
   return (
     <motion.section {...fadeUp(0.3)} className={cn(card, 'flex flex-col lg:col-span-4')}>
-      <CardHeader title="Portfolio health" description="Occupancy and stay length this month" />
+      <CardHeader title="Portfolio health" description="Current occupancy and average stay across bookings" />
       <div className="flex items-center gap-5 px-5 pt-5">
         <div className="relative h-28 w-28 shrink-0">
           <svg viewBox="0 0 100 100" className="h-28 w-28 -rotate-90">
