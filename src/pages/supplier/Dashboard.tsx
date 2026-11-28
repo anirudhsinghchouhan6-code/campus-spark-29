@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { differenceInCalendarDays, format } from 'date-fns';
 import {
@@ -394,25 +394,35 @@ function tileCaption(key: TrackerKey, list: SupplierBooking[], today: Date, curr
   }
 }
 
+function matchesQuery(b: SupplierBooking, query: string) {
+  const q = query.trim().toLowerCase();
+  return !q || [b.reference, b.guestName, b.propertyName, b.propertyCity].some((v) => v.toLowerCase().includes(q));
+}
+
 function BookingTracker() {
   const { data: bookings, isLoading } = useSupplierBookings();
   const { data: profile } = useSupplierProfile();
   const currency = profile?.currency ?? 'GBP';
   const { today, groups } = useBookingTracker(bookings);
   const [active, setActive] = useState<TrackerKey>('inHouse');
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(urlQuery);
 
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return groups[active].filter(
-      (b) =>
-        !q ||
-        [b.reference, b.guestName, b.propertyName, b.propertyCity].some((v) => v.toLowerCase().includes(q)),
-    );
-  }, [groups, active, query]);
+  const rows = useMemo(() => groups[active].filter((b) => matchesQuery(b, query)), [groups, active, query]);
+
+  // Top-bar search lands here via ?q=: jump to the first tab that has a match.
+  useEffect(() => {
+    if (!urlQuery || !bookings) return;
+    setQuery(urlQuery);
+    const tab = trackerTiles.find((t) => groups[t.key].some((b) => matchesQuery(b, urlQuery)));
+    if (tab) setActive(tab.key);
+    document.getElementById('booking-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQuery, bookings]);
 
   return (
-    <motion.section {...fadeUp(0.35)} className={cn(glass, 'p-5 lg:p-6')}>
+    <motion.section id="booking-tracker" {...fadeUp(0.35)} className={cn(glass, 'scroll-mt-20 p-5 lg:p-6')}>
       <SectionHeader
         icon={Radio}
         title="Booking tracker"

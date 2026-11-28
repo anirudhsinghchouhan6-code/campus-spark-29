@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
@@ -57,6 +57,25 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
   const { user, signOut } = useAuth();
   const { data: profile } = useSupplierProfile();
   const today = new Date();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = search.trim();
+    navigate(q ? `/supplier?q=${encodeURIComponent(q)}` : '/supplier');
+  };
 
   const accountName = profile?.accountName ?? 'Supplier';
   const initials = accountName
@@ -185,16 +204,19 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
               <Menu className="h-5 w-5" />
             </Button>
 
-            <div className="relative w-full max-w-md">
+            <form onSubmit={handleSearch} className="relative w-full max-w-md">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
               <Input
+                ref={searchRef}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search property, reference, city or postcode..."
                 className="h-10 rounded-xl border-white/10 bg-white/5 pl-9 pr-14 text-sm text-white placeholder:text-white/40 focus-visible:ring-emerald-400/50"
               />
               <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-white/50 sm:block">
                 Ctrl K
               </kbd>
-            </div>
+            </form>
 
             <div className="ml-auto flex items-center gap-2">
               <div className="hidden items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 md:flex">
