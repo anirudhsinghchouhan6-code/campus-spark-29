@@ -71,89 +71,20 @@ import {
   type TrendPeriod,
 } from '@/hooks/useSupplier';
 import { cn } from '@/lib/utils';
-
-const BRAND = '#0f3d2e';
-const card = 'rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)]';
-
-const fadeUp = (delay = 0) => ({
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  transition: { delay, duration: 0.4, ease: [0.22, 1, 0.36, 1] as const },
-});
-
-function greeting(date: Date) {
-  const h = date.getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
-const statusTone = {
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15 [--dot:theme(colors.emerald.500)]',
-  amber: 'bg-amber-50 text-amber-700 ring-amber-600/15 [--dot:theme(colors.amber.500)]',
-  blue: 'bg-blue-50 text-blue-700 ring-blue-600/15 [--dot:theme(colors.blue.500)]',
-  red: 'bg-red-50 text-red-700 ring-red-600/15 [--dot:theme(colors.red.500)]',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-600/15 [--dot:theme(colors.violet.500)]',
-  zinc: 'bg-zinc-100 text-zinc-600 ring-zinc-500/15 [--dot:theme(colors.zinc.400)]',
-};
-
-const paymentTone: Record<PaymentStatus, keyof typeof statusTone> = {
-  paid: 'green',
-  pending: 'amber',
-  partial: 'blue',
-  refunded: 'red',
-};
-
-const periodLabels: Record<TrendPeriod, string> = { '3m': 'Last 3 months', '6m': 'Last 6 months', '12m': 'Last 12 months' };
-
-function Badge({ tone, children, dot = true, className }: { tone: keyof typeof statusTone; children: React.ReactNode; dot?: boolean; className?: string }) {
-  return (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset', statusTone[tone], className)}>
-      {dot && <span className="h-1.5 w-1.5 rounded-full bg-[var(--dot)]" />}
-      {children}
-    </span>
-  );
-}
-
-function Delta({ value, suffix = '%' }: { value: number; suffix?: string }) {
-  const up = value >= 0;
-  const Icon = up ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span className={cn('inline-flex items-center gap-0.5 text-xs font-medium tabular-nums', up ? 'text-emerald-600' : 'text-red-600')}>
-      <Icon className="h-3.5 w-3.5" />
-      {up ? '+' : ''}
-      {value}
-      {suffix}
-    </span>
-  );
-}
-
-function LiveDot() {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
-      <span className="relative flex h-1.5 w-1.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-      </span>
-      Live
-    </span>
-  );
-}
-
-function CardHeader({ title, description, action, badge }: { title: string; description?: string; action?: React.ReactNode; badge?: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 px-5 py-4">
-      <div>
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-sm font-semibold text-zinc-900">{title}</h2>
-          {badge}
-        </div>
-        {description && <p className="mt-0.5 text-xs text-zinc-500">{description}</p>}
-      </div>
-      {action}
-    </div>
-  );
-}
+import { Badge, BookingSheet, CardHeader, Delta, LiveDot } from '@/components/supplier/shared';
+import {
+  BRAND,
+  card,
+  downloadBookingsCsv,
+  fadeUp,
+  greeting,
+  initialsOf,
+  matchesQuery,
+  matrixTiles,
+  paymentTone,
+  periodLabels,
+  stayStatus,
+} from '@/components/supplier/helpers';
 
 function PeriodSelect({ value, onChange }: { value: TrendPeriod; onChange: (p: TrendPeriod) => void }) {
   return (
@@ -240,7 +171,7 @@ function Hero({ inHouse, arriving, leaving, monthPayout }: { inHouse: number; ar
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <Button asChild size="sm" className="h-9 rounded-md bg-white px-3.5 text-[13px] font-medium text-zinc-900 hover:bg-zinc-100">
-              <Link to="/supplier/properties">
+              <Link to="/supplier/properties?new=1">
                 <Plus className="mr-1.5 h-4 w-4" /> Add property
               </Link>
             </Button>
@@ -466,39 +397,6 @@ function PortfolioHealth() {
 
 /* ---------------- Booking dispatch matrix ---------------- */
 
-const matrixTiles: { key: TrackerKey; label: string; color: string }[] = [
-  { key: 'all', label: 'All bookings', color: '#18181b' },
-  { key: 'inHouse', label: 'In house now', color: '#059669' },
-  { key: 'arriving', label: 'Arriving today', color: '#ea580c' },
-  { key: 'leaving', label: 'Leaving today', color: '#7c3aed' },
-  { key: 'ending7', label: 'Ending ≤ 7 days', color: '#0d9488' },
-  { key: 'upcoming', label: 'Upcoming', color: '#2563eb' },
-  { key: 'extended', label: 'Extensions', color: '#16a34a' },
-];
-
-function matchesQuery(b: SupplierBooking, query: string) {
-  const q = query.trim().toLowerCase();
-  return !q || [b.reference, b.guestName, b.propertyName, b.propertyCity, b.propertyPostcode].some((v) => v.toLowerCase().includes(q));
-}
-
-function stayStatus(b: SupplierBooking, today: Date) {
-  const nights = nightsBetween(b.checkIn, b.checkOut);
-  const elapsed = Math.min(Math.max(differenceInCalendarDays(today, new Date(b.checkIn)), 0), nights);
-  const startsIn = differenceInCalendarDays(new Date(b.checkIn), today);
-  if (startsIn > 0) return { label: `Starts in ${startsIn}d`, tone: 'blue' as const, nights, elapsed, bar: 'bg-blue-500' };
-  if (elapsed >= nights) return { label: 'Checked out', tone: 'zinc' as const, nights, elapsed, bar: 'bg-zinc-400' };
-  if (startsIn === 0) return { label: 'Arriving today', tone: 'amber' as const, nights, elapsed, bar: 'bg-amber-500' };
-  return { label: 'In house', tone: 'green' as const, nights, elapsed, bar: 'bg-emerald-600' };
-}
-
-const initialsOf = (name: string) =>
-  name
-    .split(' ')
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
 const matrixColumns = ['Booking', 'Guest', 'Property', 'Check-in', 'Check-out', 'Stay progress', 'Extension', 'Your payout', 'Settlement', ''];
 
 function BookingMatrix() {
@@ -538,21 +436,7 @@ function BookingMatrix() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlQuery, bookings]);
 
-  const exportCsv = () => {
-    const header = ['Reference', 'Guest', 'Email', 'Property', 'City', 'Postcode', 'Check-in', 'Check-out', 'Guests', 'Extension nights', 'Payout', 'Settlement', 'Status'];
-    const lines = rows.map((b) => [
-      b.reference, b.guestName, b.guestEmail, b.propertyName, b.propertyCity, b.propertyPostcode,
-      format(new Date(b.checkIn), 'yyyy-MM-dd'), format(new Date(b.checkOut), 'yyyy-MM-dd'), b.guests, b.extensionNights,
-      (b.payout + b.extensionPayout).toFixed(2), b.paymentStatus, b.status,
-    ]);
-    const csv = [header, ...lines].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bookings-${active}-${format(today, 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportCsv = () => downloadBookingsCsv(rows, `bookings-${active}-${format(today, 'yyyy-MM-dd')}.csv`);
 
   const total = groups.all.length || 1;
 
@@ -762,54 +646,6 @@ function BookingMatrix() {
   );
 }
 
-function BookingSheet({ booking, currency, today, onClose }: { booking: SupplierBooking | null; currency: string; today: Date; onClose: () => void }) {
-  const s = booking && stayStatus(booking, today);
-  const rows: [string, React.ReactNode][] = booking
-    ? [
-        ['Guest', `${booking.guestName} · ${booking.guests} guest${booking.guests > 1 ? 's' : ''}`],
-        ['Email', booking.guestEmail],
-        ['Property', `${booking.propertyName}, ${booking.propertyCity} ${booking.propertyPostcode}`],
-        ['Check-in', format(new Date(booking.checkIn), 'EEE d MMM yyyy')],
-        ['Check-out', format(new Date(booking.checkOut), 'EEE d MMM yyyy')],
-        ['Booked on', format(new Date(booking.bookedAt), 'd MMM yyyy, HH:mm')],
-        ['Extensions', booking.extensionNights ? `+${booking.extensionNights} nights (${formatMoney(booking.extensionPayout, currency)})` : 'None'],
-        ['Your payout', formatMoney(booking.payout + booking.extensionPayout, currency)],
-        ['Settlement', <Badge key="p" tone={paymentTone[booking.paymentStatus]} className="capitalize">{booking.paymentStatus}</Badge>],
-      ]
-    : [];
-  return (
-    <Sheet open={!!booking} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto font-sans sm:max-w-md">
-        {booking && s && (
-          <>
-            <SheetHeader>
-              <SheetTitle className="font-sans">Booking {booking.reference}</SheetTitle>
-              <SheetDescription asChild>
-                <div>
-                  <Badge tone={s.tone}>{s.label}</Badge>
-                </div>
-              </SheetDescription>
-            </SheetHeader>
-            <dl className="mt-6 divide-y divide-zinc-100 text-sm">
-              {rows.map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4 py-2.5">
-                  <dt className="text-zinc-500">{k}</dt>
-                  <dd className="text-right font-medium text-zinc-900">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <Button asChild className="mt-6 w-full" style={{ backgroundColor: BRAND }}>
-              <a href={`mailto:${booking.guestEmail}?subject=${encodeURIComponent(`Your stay ${booking.reference}`)}`}>
-                <MessageSquare className="mr-2 h-4 w-4" /> Message guest
-              </a>
-            </Button>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
-  );
-}
-
 /* ---------------- Property portfolio ---------------- */
 
 function PropertyPortfolio() {
@@ -891,7 +727,7 @@ function PropertyPortfolio() {
                     <span className="flex items-center gap-1">
                       <Bath className="h-3.5 w-3.5" /> {p.baths}
                     </span>
-                    <Link to="/supplier/properties" className="ml-auto inline-flex items-center gap-0.5 font-medium text-zinc-900 hover:text-emerald-700">
+                    <Link to={`/supplier/properties?id=${p.id}`} className="ml-auto inline-flex items-center gap-0.5 font-medium text-zinc-900 hover:text-emerald-700">
                       Manage <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import property1 from '@/assets/supplier/property-1.jpg';
 import property2 from '@/assets/supplier/property-2.jpg';
 import property3 from '@/assets/supplier/property-3.jpg';
@@ -110,7 +110,15 @@ export interface SupplierApi {
   getBookings(): Promise<SupplierBooking[]>;
   getTrend(period: TrendPeriod): Promise<SupplierTrendPoint[]>;
   getReviews(): Promise<SupplierReview[]>;
+  createProperties(input: NewSupplierProperty[]): Promise<SupplierProperty[]>;
+  updateProperty(id: string, patch: SupplierPropertyPatch): Promise<SupplierProperty>;
 }
+
+export type NewSupplierProperty = Pick<SupplierProperty, 'name' | 'city' | 'postcode' | 'maxGuests' | 'beds' | 'baths' | 'nightlyRate'> & {
+  status?: PropertyStatus;
+};
+
+export type SupplierPropertyPatch = Partial<Pick<SupplierProperty, 'status' | 'nightlyRate' | 'maxGuests'>>;
 
 const delay = <T,>(value: T, ms = 600) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
 
@@ -128,6 +136,8 @@ const PROPERTIES: SupplierProperty[] = [
   { id: 'p-6', rating: 4.9, reviewCount: 41, nightlyRate: 210, occupancy: 93, name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN', image: property6, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
   { id: 'p-7', rating: 4.4, reviewCount: 12, nightlyRate: 110, occupancy: 0, name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
 ];
+// Bookings and reviews reference the seeded listings only, so adding properties never reshuffles them.
+const SEED_PROPERTIES = [...PROPERTIES];
 const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
 
 // [checkIn offset, originally booked nights, extension nights] relative to today
@@ -140,7 +150,7 @@ const BOOKING_PLAN: [number, number, number][] = [
 function buildMockBookings(): SupplierBooking[] {
   const today = startOfDay(new Date());
   return BOOKING_PLAN.map(([offset, nights, ext], i) => {
-    const property = PROPERTIES[i % PROPERTIES.length];
+    const property = SEED_PROPERTIES[i % SEED_PROPERTIES.length];
     const guestName = GUESTS[i % GUESTS.length];
     const checkIn = addDays(today, offset);
     const checkOut = addDays(checkIn, nights + ext);
@@ -193,7 +203,7 @@ function buildMockReviews(): SupplierReview[] {
   return REVIEW_COMMENTS.map(([rating, comment], i) => ({
     id: `rv-${i + 1}`,
     guestName: GUESTS[(i * 5 + 2) % GUESTS.length],
-    propertyName: PROPERTIES[(i * 2) % PROPERTIES.length].name,
+    propertyName: SEED_PROPERTIES[(i * 2) % SEED_PROPERTIES.length].name,
     rating,
     comment,
     createdAt: subDays(new Date(), 1 + i * 3).toISOString(),
@@ -237,10 +247,30 @@ export const mockSupplierApi: SupplierApi = {
       ratingBreakdown: [78, 16, 4, 1, 1],
     });
   },
-  getProperties: () => delay(PROPERTIES, 500),
+  getProperties: () => delay(PROPERTIES.map((p) => ({ ...p })), 500),
   getBookings: () => delay(buildMockBookings(), 900),
   getTrend: (period) => delay(buildMockTrend(period), 700),
   getReviews: () => delay(buildMockReviews(), 650),
+  createProperties: (input) => {
+    const images = [property1, property2, property3, property4, property5, property6, property7];
+    const created = input.map((p, i) => ({
+      ...p,
+      id: `p-${Date.now()}-${i}`,
+      image: images[(PROPERTIES.length + i) % images.length],
+      occupancy: 0,
+      rating: 0,
+      reviewCount: 0,
+      status: p.status ?? 'inactive',
+    }));
+    PROPERTIES.push(...created);
+    return delay(created, 700);
+  },
+  updateProperty: (id, patch) => {
+    const property = PROPERTIES.find((p) => p.id === id);
+    if (!property) return Promise.reject(new Error('Property not found'));
+    Object.assign(property, patch);
+    return delay({ ...property }, 400);
+  },
 };
 
 const supplierApi: SupplierApi = mockSupplierApi;
@@ -271,6 +301,22 @@ export function useSupplierTrend(period: TrendPeriod) {
 
 export function useSupplierReviews() {
   return useQuery({ queryKey: ['supplier', 'reviews'], queryFn: () => supplierApi.getReviews() });
+}
+
+export function useCreateProperties() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewSupplierProperty[]) => supplierApi.createProperties(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supplier'] }),
+  });
+}
+
+export function useUpdateProperty() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: SupplierPropertyPatch }) => supplierApi.updateProperty(id, patch),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supplier'] }),
+  });
 }
 
 /* ---------- Derived booking tracker helpers ---------- */

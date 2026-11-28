@@ -86,7 +86,8 @@ export function SupplierLayout({ children, title = 'Dashboard' }: SupplierLayout
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = search.trim();
-    navigate(q ? `/supplier?q=${encodeURIComponent(q)}` : '/supplier');
+    const base = location.pathname.startsWith('/supplier/bookings') ? '/supplier/bookings' : '/supplier';
+    navigate(q ? `${base}?q=${encodeURIComponent(q)}` : base);
   };
 
   const accountName = profile?.accountName ?? 'Supplier';
