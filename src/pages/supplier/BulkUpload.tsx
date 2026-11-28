@@ -112,13 +112,14 @@ export default function SupplierBulkUpload() {
   const [result, setResult] = useState<ImportRecord | null>(null);
   const [history, setHistory] = useState(initialHistory);
 
+  const existingNames = (properties ?? []).map((p) => p.name);
   const step = result ? steps.length : file ? 1 : 0;
   const valid = rows.filter((r) => !r.errors.length);
   const invalid = rows.length - valid.length;
   const shown = errorsOnly ? rows.filter((r) => r.errors.length) : rows;
 
   const load = (name: string, size: number, text: string) => {
-    const { rows: parsed, error } = validate(text, (properties ?? []).map((p) => p.name));
+    const { rows: parsed, error } = validate(text, existingNames);
     if (error) {
       toast.error(error);
       return;
@@ -333,7 +334,7 @@ export default function SupplierBulkUpload() {
                             )}
                           </td>
                           <td className="px-4 py-2.5 text-right">
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-zinc-400 hover:text-red-600" aria-label={`Remove row ${r.line}`} onClick={() => setRows((rs) => rs.filter((x) => x.line !== r.line))}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-zinc-400 hover:text-red-600" aria-label={`Remove row ${r.line}`} onClick={() => setRows((rs) => checkRows(rs.filter((x) => x.line !== r.line), existingNames))}>
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </td>
