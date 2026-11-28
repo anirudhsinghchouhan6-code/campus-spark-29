@@ -95,20 +95,14 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
   };
 
   return (
-    <div className="dark min-h-screen bg-gradient-to-br from-[hsl(160,30%,5%)] via-[hsl(165,25%,8%)] to-[hsl(170,35%,11%)] text-white">
-      {/* Ambient glows */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/3 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="absolute bottom-0 right-0 h-[28rem] w-[28rem] rounded-full bg-teal-400/5 blur-3xl" />
-      </div>
-
+    <div className="min-h-screen bg-[#f4f7f5] text-slate-900">
       <AnimatePresence>
         {sidebarOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+            className="lg:hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
         )}
@@ -117,20 +111,20 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
       {/* Sidebar */}
       <aside
         className={cn(
-          'fixed top-0 left-0 h-full w-64 z-50 transition-transform duration-300 lg:translate-x-0',
-          'bg-[hsl(162,35%,7%)]/90 backdrop-blur-xl border-r border-white/10',
+          'fixed top-0 left-0 z-50 h-full w-64 transition-transform duration-300 lg:translate-x-0',
+          'bg-gradient-to-b from-[#0d3b2f] to-[#082a21] text-white',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between px-6 py-6">
             <Link to="/supplier" className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 shadow-lg shadow-emerald-500/30">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 shadow-lg shadow-emerald-900/40">
                 <Building2 className="h-5 w-5 text-white" />
               </div>
               <div>
-                <p className="font-display text-lg font-bold leading-none tracking-tight">Grhum</p>
-                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/70">
+                <p className="font-sans text-lg font-extrabold leading-none tracking-tight">GRHUM.</p>
+                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/60">
                   Supplier portal
                 </p>
               </div>
@@ -139,7 +133,7 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
               variant="ghost"
               size="icon"
               onClick={() => setSidebarOpen(false)}
-              className="lg:hidden text-white hover:bg-white/10"
+              className="text-white hover:bg-white/10 hover:text-white lg:hidden"
             >
               <X className="h-5 w-5" />
             </Button>
@@ -155,14 +149,14 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
                   to={item.href}
                   onClick={() => setSidebarOpen(false)}
                   className={cn(
-                    'group relative flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200',
-                    isActive ? 'text-white' : 'text-white/60 hover:bg-white/5 hover:text-white',
+                    'group relative flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors duration-200',
+                    isActive ? 'text-white' : 'text-white/65 hover:bg-white/[0.06] hover:text-white',
                   )}
                 >
                   {isActive && (
                     <motion.span
                       layoutId="supplier-nav-active"
-                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/25"
+                      className="absolute inset-0 rounded-xl bg-emerald-500 shadow-md shadow-emerald-950/40"
                       transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                     />
                   )}
@@ -174,19 +168,14 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
             })}
           </nav>
 
-          <div className="m-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl">
+          <div className="m-4 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <LifeBuoy className="h-4 w-4 text-emerald-300" /> Need help?
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-white/50">
+            <p className="mt-1 text-xs leading-relaxed text-white/55">
               Our partner team can help with listings, bookings and payments.
             </p>
-            <Button
-              size="sm"
-              variant="outline"
-              className="mt-3 h-8 w-full border-white/15 bg-transparent text-xs text-white hover:bg-white/10 hover:text-white"
-              asChild
-            >
+            <Button size="sm" className="mt-3 h-8 w-full bg-white text-xs text-emerald-900 hover:bg-emerald-50" asChild>
               <a href="mailto:partners@example.com">
                 Contact support <ChevronRight className="ml-1 h-3 w-3" />
               </a>
@@ -197,37 +186,34 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
 
       <div className="relative lg:ml-64">
         {/* Top bar */}
-        <header className="sticky top-0 z-40 border-b border-white/10 bg-[hsl(162,30%,6%)]/70 backdrop-blur-xl">
+        <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
           <div className="flex h-16 items-center gap-3 px-4 lg:px-8">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden text-white hover:bg-white/10"
-            >
+            <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)} className="lg:hidden">
               <Menu className="h-5 w-5" />
             </Button>
 
             <form onSubmit={handleSearch} className="relative w-full max-w-md">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 ref={searchRef}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search property, reference, city or postcode..."
-                className="h-10 rounded-xl border-white/10 bg-white/5 pl-9 pr-14 text-sm text-white placeholder:text-white/40 focus-visible:ring-emerald-400/50"
+                className="h-10 rounded-xl border-slate-200 bg-slate-50 pl-9 pr-16 text-sm placeholder:text-slate-400 focus-visible:bg-white focus-visible:ring-emerald-500/40"
               />
-              <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-white/50 sm:block">
+              <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:block">
                 Ctrl K
               </kbd>
             </form>
 
             <div className="ml-auto flex items-center gap-2">
-              <div className="hidden items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 md:flex">
-                <CalendarDays className="h-4 w-4 text-emerald-300" />
+              <div className="hidden items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 md:flex">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50">
+                  <CalendarDays className="h-4 w-4 text-emerald-600" />
+                </span>
                 <div className="leading-tight">
-                  <p className="text-xs font-semibold">{format(today, 'EEEE')}</p>
-                  <p className="text-[10px] text-white/50">{format(today, 'd MMM yyyy')}</p>
+                  <p className="text-xs font-semibold text-slate-800">{format(today, 'EEEE')}</p>
+                  <p className="text-[10px] text-slate-500">{format(today, 'd MMM yyyy')}</p>
                 </div>
               </div>
 
@@ -236,10 +222,10 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="relative h-10 w-10 rounded-xl border border-white/10 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                    className="relative h-10 w-10 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                   >
                     <Bell className="h-4 w-4" />
-                    <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[hsl(162,30%,6%)]" />
+                    <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-80">
@@ -258,15 +244,15 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 py-1.5 pl-1.5 pr-3 text-left transition-colors hover:bg-white/10">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 text-[11px] font-bold">
+                  <button className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 text-left transition-colors hover:bg-slate-50">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-[11px] font-bold text-emerald-700">
                       {initials}
                     </span>
                     <span className="hidden leading-tight sm:block">
-                      <span className="block text-xs font-semibold">{accountName}</span>
-                      <span className="block text-[10px] text-white/50">Supplier account</span>
+                      <span className="block text-xs font-semibold text-slate-800">{accountName}</span>
+                      <span className="block text-[10px] text-slate-500">Supplier account</span>
                     </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-white/50" />
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
@@ -279,7 +265,7 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
                     <Settings className="mr-2 h-4 w-4" /> Account settings
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleSignOut} className="text-red-500 focus:text-red-500">
+                  <DropdownMenuItem onClick={handleSignOut} className="text-red-600 focus:text-red-600">
                     <LogOut className="mr-2 h-4 w-4" /> Sign out
                   </DropdownMenuItem>
                 </DropdownMenuContent>
