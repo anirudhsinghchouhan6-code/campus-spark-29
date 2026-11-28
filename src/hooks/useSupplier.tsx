@@ -118,8 +118,9 @@ function buildMockTrend(period: TrendPeriod): SupplierTrendPoint[] {
   const now = new Date();
   return Array.from({ length: months }, (_, i) => {
     const date = subMonths(now, months - 1 - i);
-    const bookings = 8 + Math.round(6 * Math.sin(i / 1.7) + i * 1.4);
-    return { month: format(date, 'MMM'), bookings, payout: bookings * (420 + ((i * 53) % 160)) };
+    const seed = date.getFullYear() * 12 + date.getMonth();
+    const bookings = 14 + Math.round(6 * Math.sin(seed / 1.7));
+    return { month: format(date, 'MMM'), bookings, payout: bookings * (420 + ((seed * 53) % 160)) };
   });
 }
 
