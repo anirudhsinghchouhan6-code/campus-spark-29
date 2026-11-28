@@ -1,40 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { addDays, differenceInCalendarDays, format } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, formatDistanceToNowStrict } from 'date-fns';
 import {
+  ArrowDownRight,
   ArrowRight,
-  ArrowUp,
+  ArrowUpRight,
   Bath,
   BadgeCheck,
   BedDouble,
   Building2,
-  CalendarCheck,
   CalendarClock,
-  CalendarDays,
   CalendarX2,
-  Check,
   ChevronDown,
+  Download,
   Eye,
   Filter,
-  Home,
-  LayoutGrid,
-  LineChart as LineChartIcon,
   LogIn,
   LogOut,
   MapPin,
   MessageSquare,
   MoreHorizontal,
   Plus,
-  Repeat,
   Search,
-  Star,
-  TimerReset,
-  TrendingUp,
   Users,
-  type LucideIcon,
 } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SupplierLayout } from '@/components/supplier/SupplierLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,12 +62,13 @@ import {
 } from '@/hooks/useSupplier';
 import { cn } from '@/lib/utils';
 
-const card = 'rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)]';
+const BRAND = '#0f3d2e';
+const card = 'rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)]';
 
 const fadeUp = (delay = 0) => ({
-  initial: { opacity: 0, y: 16 },
+  initial: { opacity: 0, y: 12 },
   animate: { opacity: 1, y: 0 },
-  transition: { delay, duration: 0.45, ease: [0.22, 1, 0.36, 1] as const },
+  transition: { delay, duration: 0.4, ease: [0.22, 1, 0.36, 1] as const },
 });
 
 function greeting(date: Date) {
@@ -86,36 +78,49 @@ function greeting(date: Date) {
   return 'Good evening';
 }
 
-const tone = {
-  emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  amber: 'bg-amber-50 text-amber-700 ring-amber-200',
-  sky: 'bg-sky-50 text-sky-700 ring-sky-200',
-  rose: 'bg-rose-50 text-rose-700 ring-rose-200',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-200',
-  blue: 'bg-blue-50 text-blue-700 ring-blue-200',
-  slate: 'bg-slate-100 text-slate-600 ring-slate-200',
+const statusTone = {
+  green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15 [--dot:theme(colors.emerald.500)]',
+  amber: 'bg-amber-50 text-amber-700 ring-amber-600/15 [--dot:theme(colors.amber.500)]',
+  blue: 'bg-blue-50 text-blue-700 ring-blue-600/15 [--dot:theme(colors.blue.500)]',
+  red: 'bg-red-50 text-red-700 ring-red-600/15 [--dot:theme(colors.red.500)]',
+  violet: 'bg-violet-50 text-violet-700 ring-violet-600/15 [--dot:theme(colors.violet.500)]',
+  zinc: 'bg-zinc-100 text-zinc-600 ring-zinc-500/15 [--dot:theme(colors.zinc.400)]',
 };
 
-const paymentStyles: Record<PaymentStatus, string> = {
-  paid: tone.emerald,
-  pending: tone.amber,
-  partial: tone.sky,
-  refunded: tone.rose,
+const paymentTone: Record<PaymentStatus, keyof typeof statusTone> = {
+  paid: 'green',
+  pending: 'amber',
+  partial: 'blue',
+  refunded: 'red',
 };
 
 const periodLabels: Record<TrendPeriod, string> = { '3m': 'Last 3 months', '6m': 'Last 6 months', '12m': 'Last 12 months' };
 
-function Pill({ className, children }: { className?: string; children: React.ReactNode }) {
+function Badge({ tone, children, dot = true, className }: { tone: keyof typeof statusTone; children: React.ReactNode; dot?: boolean; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ring-1 ring-inset', className)}>
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset', statusTone[tone], className)}>
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-[var(--dot)]" />}
       {children}
     </span>
   );
 }
 
-function LiveBadge() {
+function Delta({ value, suffix = '%' }: { value: number; suffix?: string }) {
+  const up = value >= 0;
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200">
+    <span className={cn('inline-flex items-center gap-0.5 text-xs font-medium tabular-nums', up ? 'text-emerald-600' : 'text-red-600')}>
+      <Icon className="h-3.5 w-3.5" />
+      {up ? '+' : ''}
+      {value}
+      {suffix}
+    </span>
+  );
+}
+
+function LiveDot() {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
       <span className="relative flex h-1.5 w-1.5">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
         <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -125,32 +130,15 @@ function LiveBadge() {
   );
 }
 
-function SectionHeader({
-  icon: Icon,
-  title,
-  subtitle,
-  badge,
-  action,
-}: {
-  icon: LucideIcon;
-  title: string;
-  subtitle?: string;
-  badge?: React.ReactNode;
-  action?: React.ReactNode;
-}) {
+function CardHeader({ title, description, action, badge }: { title: string; description?: string; action?: React.ReactNode; badge?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-          <Icon className="h-[18px] w-[18px]" />
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 px-5 py-4">
+      <div>
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-sm font-semibold text-zinc-900">{title}</h2>
+          {badge}
         </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="font-sans text-base font-semibold text-slate-900">{title}</h2>
-            {badge}
-          </div>
-          {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
-        </div>
+        {description && <p className="mt-0.5 text-xs text-zinc-500">{description}</p>}
       </div>
       {action}
     </div>
@@ -160,12 +148,12 @@ function SectionHeader({
 function PeriodSelect({ value, onChange }: { value: TrendPeriod; onChange: (p: TrendPeriod) => void }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as TrendPeriod)}>
-      <SelectTrigger className="h-8 w-[130px] rounded-full border-slate-200 text-xs">
+      <SelectTrigger className="h-8 w-[136px] rounded-md border-zinc-200 text-xs shadow-none">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {(Object.keys(periodLabels) as TrendPeriod[]).map((p) => (
-          <SelectItem key={p} value={p}>
+          <SelectItem key={p} value={p} className="text-xs">
             {periodLabels[p]}
           </SelectItem>
         ))}
@@ -174,228 +162,292 @@ function PeriodSelect({ value, onChange }: { value: TrendPeriod; onChange: (p: T
   );
 }
 
-function Sparkline({ values, color, className }: { values: number[]; color: string; className?: string }) {
+function Sparkline({ values, color, id, className }: { values: number[]; color: string; id: string; className?: string }) {
   const max = Math.max(...values, 1);
-  const points = values.map((v, i) => `${(i / (values.length - 1)) * 100},${28 - (v / max) * 24}`).join(' ');
+  const pts = values.map((v, i) => [(i / Math.max(values.length - 1, 1)) * 100, 30 - (v / max) * 26] as const);
+  const line = pts.map(([x, y]) => `${x},${y}`).join(' ');
   return (
-    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className={cn('h-8 w-20', className)}>
-      <polyline points={points} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className={cn('h-8 w-full', className)}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.18} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,32 ${line} 100,32`} fill={`url(#${id})`} />
+      <polyline points={line} fill="none" stroke={color} strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
 
+const tooltipStyle = {
+  backgroundColor: 'white',
+  border: '1px solid #e4e4e7',
+  borderRadius: 8,
+  boxShadow: '0 8px 24px -8px rgba(24,24,27,0.18)',
+  fontSize: 12,
+  padding: '8px 10px',
+};
+
 /* ---------------- Hero ---------------- */
 
-function Hero({ inHouse, arriving, leaving }: { inHouse: number; arriving: number; leaving: number }) {
+function Hero({ inHouse, arriving, leaving, monthPayout }: { inHouse: number; arriving: number; leaving: number; monthPayout?: string }) {
   const { data: profile, isLoading } = useSupplierProfile();
+  const { data: properties } = useSupplierProperties();
+  const top = properties ? [...properties].sort((a, b) => b.occupancy - a.occupancy)[0] : undefined;
   const now = new Date();
+  const metrics = [
+    { label: 'Guests in house', value: inHouse, icon: Users },
+    { label: 'Arriving today', value: arriving, icon: LogIn },
+    { label: 'Leaving today', value: leaving, icon: LogOut },
+    { label: 'Payout this month', value: monthPayout ?? '—', icon: ArrowUpRight },
+  ];
 
   return (
-    <motion.section {...fadeUp(0)} className="relative overflow-hidden rounded-3xl bg-[#0b3d2f] text-white shadow-xl shadow-emerald-950/15">
-      <img src={heroImage} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover md:w-[62%]" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#0b3d2f] via-[#0b3d2f]/95 to-[#0b3d2f]/40 md:via-[#0b3d2f] md:via-45% md:to-transparent" />
-      <div className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl" />
-
-      <div className="relative flex flex-col gap-6 p-6 lg:flex-row lg:items-start lg:justify-between lg:p-8">
-        <div className="max-w-xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-100">
-            <BadgeCheck className="h-3.5 w-3.5 text-emerald-300" />
-            Verified Supplier Partner
-            {profile && <span className="text-emerald-200/70">· #{profile.partnerId}</span>}
-          </span>
-          <p className="mt-4 text-sm text-emerald-50/80">{greeting(now)},</p>
+    <motion.section {...fadeUp(0)} className="grid overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)] lg:grid-cols-[1fr_380px]">
+      <div className="relative overflow-hidden p-6 text-white lg:p-8" style={{ backgroundColor: BRAND }}>
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '32px 32px' }}
+        />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
+        <div className="relative">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100/80">
+            <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 font-medium text-emerald-50 ring-1 ring-inset ring-white/15">
+              <BadgeCheck className="h-3.5 w-3.5 text-emerald-300" /> Verified supplier partner
+            </span>
+            <span>{format(now, 'EEEE, d MMMM yyyy')}</span>
+          </div>
           {isLoading ? (
-            <Skeleton className="mt-1 h-9 w-56 bg-white/15" />
+            <Skeleton className="mt-4 h-8 w-72 bg-white/15" />
           ) : (
-            <h1 className="font-sans text-3xl font-extrabold tracking-tight lg:text-4xl">
-              {profile?.companyName}
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight lg:text-[28px]">
+              {greeting(now)}, {profile?.companyName}
             </h1>
           )}
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-emerald-50/75">
-            Here is your live performance snapshot: property occupancy, guest arrivals, and real-time revenue synchronised with
-            CRM.
+          <p className="mt-1.5 max-w-lg text-sm text-emerald-50/70">
+            Your portfolio at a glance — occupancy, guest movement and payouts, synchronised in real time.
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button asChild className="rounded-full border border-emerald-300/40 bg-emerald-500/90 px-5 font-semibold text-white hover:bg-emerald-400">
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button asChild size="sm" className="h-9 rounded-md bg-white px-3.5 text-[13px] font-medium text-zinc-900 hover:bg-zinc-100">
               <Link to="/supplier/properties">
-                <Plus className="mr-1.5 h-4 w-4" /> Add Property
+                <Plus className="mr-1.5 h-4 w-4" /> Add property
               </Link>
             </Button>
-            <Button asChild className="rounded-full bg-white px-5 font-semibold text-slate-800 hover:bg-emerald-50">
+            <Button asChild size="sm" variant="ghost" className="h-9 rounded-md px-3.5 text-[13px] font-medium text-white ring-1 ring-inset ring-white/25 hover:bg-white/10 hover:text-white">
               <Link to="/supplier/bookings">
-                <CalendarDays className="mr-1.5 h-4 w-4" /> View Bookings <ArrowRight className="ml-1 h-4 w-4" />
+                View bookings <ArrowRight className="ml-1.5 h-4 w-4" />
               </Link>
             </Button>
           </div>
-        </div>
 
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.25 }}
-          className="w-full rounded-2xl border border-white/15 bg-[#0b3d2f]/70 p-4 backdrop-blur-md sm:w-60"
-        >
-          <p className="text-[11px] font-semibold text-emerald-50/85">{format(now, 'EEEE, d MMM yyyy')}</p>
-          <div className="mt-3 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500">
-              <Home className="h-5 w-5 text-white" />
+          <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-white/10 ring-1 ring-white/10 md:grid-cols-4">
+            {metrics.map((m) => (
+              <div key={m.label} className="bg-[#0f3d2e]/90 px-4 py-3 backdrop-blur">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-100/70">
+                  <m.icon className="h-3.5 w-3.5" /> {m.label}
+                </dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">{m.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+
+      <div className="relative hidden min-h-[260px] lg:block">
+        <img src={top?.image ?? heroImage} alt={top?.name ?? ''} className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 via-zinc-950/10 to-transparent" />
+        {top && (
+          <div className="absolute inset-x-4 bottom-4 rounded-lg bg-white/95 p-3 shadow-lg backdrop-blur">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">Top performer</p>
+              <Badge tone="green">{top.occupancy}% occupied</Badge>
             </div>
-            <div>
-              <p className="text-3xl font-bold leading-none">{inHouse}</p>
-              <p className="mt-1 text-xs font-medium text-emerald-50/80">Guests in house</p>
-            </div>
+            <p className="mt-1 truncate text-sm font-semibold text-zinc-900">{top.name}</p>
+            <p className="flex items-center gap-1 text-xs text-zinc-500">
+              <MapPin className="h-3 w-3" /> {top.city}, {top.postcode}
+            </p>
           </div>
-          <div className="mt-3 flex items-center gap-3 border-t border-white/10 pt-3 text-[11px] text-emerald-50/75">
-            <span className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <b className="font-semibold text-white">{arriving}</b> arriving
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              <b className="font-semibold text-white">{leaving}</b> leaving today
-            </span>
-          </div>
-        </motion.div>
+        )}
       </div>
     </motion.section>
   );
 }
 
-/* ---------------- Stat cards ---------------- */
+/* ---------------- KPI cards ---------------- */
 
-const statAccents = {
-  emerald: { icon: 'bg-emerald-500 shadow-emerald-500/30', arrow: 'bg-emerald-50 text-emerald-600', trend: 'text-emerald-600' },
-  blue: { icon: 'bg-blue-500 shadow-blue-500/30', arrow: 'bg-blue-50 text-blue-600', trend: 'text-blue-600' },
-  amber: { icon: 'bg-amber-500 shadow-amber-500/30', arrow: 'bg-amber-50 text-amber-600', trend: 'text-amber-600' },
-};
-
-function StatCard({
-  icon: Icon,
+function KpiCard({
   label,
-  hint,
   value,
-  trend,
+  delta,
+  deltaSuffix,
+  hint,
+  series,
+  color,
   href,
-  accent,
   index,
   loading,
 }: {
-  icon: LucideIcon;
   label: string;
+  value?: string | number;
+  delta: number;
+  deltaSuffix?: string;
   hint: string;
-  value?: number;
-  trend: string;
+  series: number[];
+  color: string;
   href: string;
-  accent: keyof typeof statAccents;
   index: number;
   loading: boolean;
 }) {
-  const a = statAccents[accent];
   return (
-    <motion.div {...fadeUp(0.1 + index * 0.08)} whileHover={{ y: -3 }}>
-      <Link to={href} className={cn(card, 'group flex items-center gap-4 p-5 transition-shadow hover:shadow-lg')}>
-        <div className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-lg', a.icon)}>
-          <Icon className="h-6 w-6 text-white" />
+    <motion.div {...fadeUp(0.08 + index * 0.05)}>
+      <Link to={href} className={cn(card, 'group block p-4 transition-colors hover:border-zinc-300')}>
+        <div className="flex items-center justify-between">
+          <p className="text-[13px] font-medium text-zinc-500">{label}</p>
+          <ArrowUpRight className="h-4 w-4 text-zinc-300 transition-colors group-hover:text-zinc-500" />
         </div>
-        <div className="min-w-0 flex-1">
-          {loading ? <Skeleton className="h-7 w-14" /> : <p className="text-2xl font-bold leading-tight tracking-tight text-slate-900">{value}</p>}
-          <p className="text-sm font-medium text-slate-700">{label}</p>
-          <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-slate-500">
-            <TrendingUp className={cn('h-3 w-3', a.trend)} />
-            <span className={cn('font-semibold', a.trend)}>{trend}</span> · {hint}
-          </p>
+        <div className="mt-2 flex items-end justify-between gap-4">
+          <div>
+            {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-[26px] font-semibold leading-none tracking-tight tabular-nums text-zinc-900">{value}</p>}
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
+              <Delta value={delta} suffix={deltaSuffix} /> {hint}
+            </p>
+          </div>
+          <Sparkline values={series} color={color} id={`kpi-${index}`} className="h-10 w-24" />
         </div>
-        <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform group-hover:translate-x-0.5', a.arrow)}>
-          <ArrowRight className="h-4 w-4" />
-        </span>
       </Link>
     </motion.div>
   );
 }
 
-/* ---------------- Property portfolio ---------------- */
+/* ---------------- Performance trend ---------------- */
 
-function PropertyPortfolio() {
-  const { data: properties, isLoading } = useSupplierProperties();
-  const [status, setStatus] = useState<'all' | PropertyStatus>('all');
-  const list = (properties ?? []).filter((p) => status === 'all' || p.status === status).slice(0, 5);
+function PerformanceTrend() {
+  const [period, setPeriod] = useState<TrendPeriod>('6m');
+  const { data, isLoading } = useSupplierTrend(period);
+  const { data: profile } = useSupplierProfile();
+  const currency = profile?.currency ?? 'GBP';
+  const totals = useMemo(
+    () => (data ?? []).reduce((acc, p) => ({ bookings: acc.bookings + p.bookings, payout: acc.payout + p.payout }), { bookings: 0, payout: 0 }),
+    [data],
+  );
 
   return (
-    <motion.section {...fadeUp(0.3)} className={cn(card, 'p-5 lg:p-6')}>
-      <SectionHeader
-        icon={Home}
-        title="Property Portfolio Status"
-        subtitle={properties ? `${properties.filter((p) => p.status === 'active').length} of ${properties.length} listings live` : undefined}
-        action={
-          <div className="flex items-center gap-3">
-            <Link to="/supplier/properties" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline">
-              View all properties <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <Select value={status} onValueChange={(v) => setStatus(v as 'all' | PropertyStatus)}>
-              <SelectTrigger className="h-8 w-[130px] rounded-full border-slate-200 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All properties</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
-              </SelectContent>
-            </Select>
+    <motion.section {...fadeUp(0.25)} className={cn(card, 'flex flex-col lg:col-span-8')}>
+      <CardHeader title="Performance trend" description="Booking count and supplier payout by check-in month" action={<PeriodSelect value={period} onChange={setPeriod} />} />
+      <div className="flex flex-wrap gap-8 px-5 pt-4">
+        <div>
+          <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+            <span className="h-2 w-2 rounded-sm bg-emerald-600" /> Bookings
+          </p>
+          <p className="mt-1 text-xl font-semibold tabular-nums">{isLoading ? '—' : totals.bookings}</p>
+        </div>
+        <div>
+          <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+            <span className="h-2 w-2 rounded-sm bg-blue-500" /> Supplier payout
+          </p>
+          <p className="mt-1 text-xl font-semibold tabular-nums">{isLoading ? '—' : formatMoney(totals.payout, currency)}</p>
+        </div>
+      </div>
+      <div className="h-[260px] px-2 pb-3 pt-2">
+        {isLoading ? (
+          <Skeleton className="m-3 h-[230px] rounded-lg" />
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="trendBookings" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#059669" stopOpacity={0.18} />
+                  <stop offset="100%" stopColor="#059669" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="trendPayout" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.14} />
+                  <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="#f4f4f5" vertical={false} />
+              <XAxis dataKey="month" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} dy={6} />
+              <YAxis yAxisId="left" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
+              <YAxis yAxisId="right" orientation="right" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} width={40} tickFormatter={(v: number) => `£${Math.round(v / 1000)}k`} />
+              <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: '#d4d4d8', strokeDasharray: '3 3' }} formatter={(value: number, name: string) => (name === 'Supplier payout' ? formatMoney(value, currency) : value)} />
+              <Area yAxisId="left" type="monotone" dataKey="bookings" name="Bookings" stroke="#059669" strokeWidth={2} fill="url(#trendBookings)" activeDot={{ r: 4, strokeWidth: 0 }} />
+              <Area yAxisId="right" type="monotone" dataKey="payout" name="Supplier payout" stroke="#3b82f6" strokeWidth={2} fill="url(#trendPayout)" activeDot={{ r: 4, strokeWidth: 0 }} />
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Portfolio health ---------------- */
+
+function PortfolioHealth() {
+  const { data: stats, isLoading } = useSupplierStats();
+  const { data: properties } = useSupplierProperties();
+  const rate = stats?.occupancyRate ?? 0;
+  const r = 44;
+  const circ = 2 * Math.PI * r;
+  const active = (properties ?? []).filter((p) => p.status === 'active');
+  const ranked = [...active].sort((a, b) => b.occupancy - a.occupancy).slice(0, 4);
+
+  return (
+    <motion.section {...fadeUp(0.3)} className={cn(card, 'flex flex-col lg:col-span-4')}>
+      <CardHeader title="Portfolio health" description="Occupancy and stay length this month" />
+      <div className="flex items-center gap-5 px-5 pt-5">
+        <div className="relative h-28 w-28 shrink-0">
+          <svg viewBox="0 0 100 100" className="h-28 w-28 -rotate-90">
+            <circle cx="50" cy="50" r={r} fill="none" stroke="#f4f4f5" strokeWidth="8" />
+            <motion.circle
+              cx="50"
+              cy="50"
+              r={r}
+              fill="none"
+              stroke="#059669"
+              strokeWidth="8"
+              strokeLinecap="round"
+              strokeDasharray={circ}
+              initial={{ strokeDashoffset: circ }}
+              animate={{ strokeDashoffset: circ * (1 - rate / 100) }}
+              transition={{ duration: 1.1, ease: 'easeOut' }}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-2xl font-semibold tabular-nums">{isLoading ? '—' : `${rate}%`}</span>
+            <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">Occupancy</span>
           </div>
-        }
-      />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-        {isLoading
-          ? [...Array(5)].map((_, i) => <Skeleton key={i} className="h-60 rounded-xl" />)
-          : list.map((p, i) => (
-              <motion.article
-                key={p.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.35 + i * 0.06 }}
-                whileHover={{ y: -4 }}
-                className="group overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-lg"
-              >
-                <div className="relative h-36 overflow-hidden">
-                  <img src={p.image} alt={p.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                  <span
-                    className={cn(
-                      'absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white shadow',
-                      p.status === 'active' ? 'bg-emerald-500' : 'bg-amber-500',
-                    )}
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                    {p.status === 'active' ? 'Active' : 'Inactive'}
-                  </span>
+        </div>
+        <dl className="flex-1 space-y-3">
+          <div>
+            <dt className="text-xs text-zinc-500">Occupancy rate</dt>
+            <dd className="mt-0.5">
+              <Delta value={stats?.occupancyDelta ?? 0} /> <span className="text-xs text-zinc-400">vs last month</span>
+            </dd>
+          </div>
+          <div className="border-t border-zinc-100 pt-3">
+            <dt className="text-xs text-zinc-500">Average stay</dt>
+            <dd className="mt-0.5 flex items-baseline gap-2">
+              <span className="text-lg font-semibold tabular-nums">{isLoading ? '—' : stats?.avgStayNights}</span>
+              <span className="text-xs text-zinc-500">nights</span>
+              <Delta value={stats?.avgStayDelta ?? 0} />
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div className="mt-5 flex-1 space-y-3 border-t border-zinc-100 px-5 py-4">
+        <p className="text-xs font-medium text-zinc-500">Occupancy by property</p>
+        {ranked.length === 0
+          ? [...Array(4)].map((_, i) => <Skeleton key={i} className="h-5 w-full" />)
+          : ranked.map((p) => (
+              <div key={p.id}>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="truncate font-medium text-zinc-700">{p.name}</span>
+                  <span className="tabular-nums text-zinc-500">{p.occupancy}%</span>
                 </div>
-                <div className="p-3">
-                  <h3 className="truncate text-sm font-semibold text-slate-900">{p.name}</h3>
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
-                    <MapPin className="h-3 w-3" /> {p.city}, {p.postcode}
-                  </p>
-                  <div className="mt-2.5 flex items-center gap-3 border-t border-slate-100 pt-2.5 text-[11px] text-slate-600">
-                    <span className="flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5 text-slate-400" /> {p.maxGuests} Guests
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <BedDouble className="h-3.5 w-3.5 text-slate-400" /> {p.beds} Beds
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Bath className="h-3.5 w-3.5 text-slate-400" /> {p.baths} Baths
-                    </span>
-                  </div>
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="mt-3 h-8 w-full rounded-lg border-emerald-200 bg-emerald-50/60 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800"
-                  >
-                    <Link to="/supplier/properties">
-                      Manage listing <ArrowRight className="ml-1 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                  <motion.div className="h-full rounded-full bg-emerald-600" initial={{ width: 0 }} animate={{ width: `${p.occupancy}%` }} transition={{ duration: 0.8, delay: 0.4 }} />
                 </div>
-              </motion.article>
+              </div>
             ))}
       </div>
     </motion.section>
@@ -404,27 +456,15 @@ function PropertyPortfolio() {
 
 /* ---------------- Booking dispatch matrix ---------------- */
 
-type TileColor = 'emerald' | 'blue' | 'orange' | 'violet' | 'teal' | 'sky' | 'green';
-
-const matrixTiles: { key: TrackerKey; label: string; tab: string; icon: LucideIcon; color: TileColor }[] = [
-  { key: 'all', label: 'All bookings', tab: 'All stays', icon: LayoutGrid, color: 'emerald' },
-  { key: 'inHouse', label: 'In house now', tab: 'In house', icon: Home, color: 'blue' },
-  { key: 'arriving', label: 'Arriving today', tab: 'Arriving today', icon: LogIn, color: 'orange' },
-  { key: 'leaving', label: 'Leaving today', tab: 'Leaving today', icon: LogOut, color: 'violet' },
-  { key: 'ending7', label: 'Ending ≤ 7 days', tab: 'Ending ≤ 7 days', icon: TimerReset, color: 'teal' },
-  { key: 'upcoming', label: 'Upcoming', tab: 'Upcoming', icon: CalendarClock, color: 'sky' },
-  { key: 'extended', label: 'Stay extensions', tab: 'Extensions', icon: Repeat, color: 'green' },
+const matrixTiles: { key: TrackerKey; label: string; color: string }[] = [
+  { key: 'all', label: 'All bookings', color: '#18181b' },
+  { key: 'inHouse', label: 'In house now', color: '#059669' },
+  { key: 'arriving', label: 'Arriving today', color: '#ea580c' },
+  { key: 'leaving', label: 'Leaving today', color: '#7c3aed' },
+  { key: 'ending7', label: 'Ending ≤ 7 days', color: '#0d9488' },
+  { key: 'upcoming', label: 'Upcoming', color: '#2563eb' },
+  { key: 'extended', label: 'Extensions', color: '#16a34a' },
 ];
-
-const tileColors: Record<TileColor, { icon: string; active: string; stroke: string }> = {
-  emerald: { icon: 'bg-emerald-50 text-emerald-600', active: 'border-emerald-400 bg-emerald-50/50', stroke: '#10b981' },
-  blue: { icon: 'bg-blue-50 text-blue-600', active: 'border-blue-400 bg-blue-50/50', stroke: '#3b82f6' },
-  orange: { icon: 'bg-orange-50 text-orange-600', active: 'border-orange-400 bg-orange-50/50', stroke: '#f97316' },
-  violet: { icon: 'bg-violet-50 text-violet-600', active: 'border-violet-400 bg-violet-50/50', stroke: '#8b5cf6' },
-  teal: { icon: 'bg-teal-50 text-teal-600', active: 'border-teal-400 bg-teal-50/50', stroke: '#14b8a6' },
-  sky: { icon: 'bg-sky-50 text-sky-600', active: 'border-sky-400 bg-sky-50/50', stroke: '#0ea5e9' },
-  green: { icon: 'bg-green-50 text-green-600', active: 'border-green-400 bg-green-50/50', stroke: '#22c55e' },
-};
 
 function matchesQuery(b: SupplierBooking, query: string) {
   const q = query.trim().toLowerCase();
@@ -435,13 +475,21 @@ function stayStatus(b: SupplierBooking, today: Date) {
   const nights = nightsBetween(b.checkIn, b.checkOut);
   const elapsed = Math.min(Math.max(differenceInCalendarDays(today, new Date(b.checkIn)), 0), nights);
   const startsIn = differenceInCalendarDays(new Date(b.checkIn), today);
-  if (startsIn > 0) return { label: `Starts in ${startsIn} day${startsIn > 1 ? 's' : ''}`, className: 'text-sky-600', nights, elapsed, bar: 'bg-sky-400' };
-  if (elapsed >= nights) return { label: 'Checked out', className: 'text-slate-500', nights, elapsed, bar: 'bg-slate-400' };
-  if (startsIn === 0) return { label: 'Arriving today', className: 'text-orange-600', nights, elapsed, bar: 'bg-orange-400' };
-  return { label: `In house · ${elapsed}/${nights} nights`, className: 'text-emerald-600', nights, elapsed, bar: 'bg-emerald-500' };
+  if (startsIn > 0) return { label: `Starts in ${startsIn}d`, tone: 'blue' as const, nights, elapsed, bar: 'bg-blue-500' };
+  if (elapsed >= nights) return { label: 'Checked out', tone: 'zinc' as const, nights, elapsed, bar: 'bg-zinc-400' };
+  if (startsIn === 0) return { label: 'Arriving today', tone: 'amber' as const, nights, elapsed, bar: 'bg-amber-500' };
+  return { label: 'In house', tone: 'green' as const, nights, elapsed, bar: 'bg-emerald-600' };
 }
 
-const matrixColumns = ['Booking ref', 'Guest', 'Property & location', 'Check-in', 'Check-out', 'Stay status & progress', 'Extensions', 'Your payout', 'Settlement', 'Action'];
+const initialsOf = (name: string) =>
+  name
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+const matrixColumns = ['Booking', 'Guest', 'Property', 'Check-in', 'Check-out', 'Stay progress', 'Extension', 'Your payout', 'Settlement', ''];
 
 function BookingMatrix() {
   const { data: bookings, isLoading } = useSupplierBookings();
@@ -460,19 +508,16 @@ function BookingMatrix() {
     [groups, active, query, payment],
   );
 
-  // Last 7 days of each bucket, re-evaluated per day, for the tile sparklines.
+  // Per-bucket counts for each of the last 7 days, for the strip sparklines.
   const sparks = useMemo(() => {
     const list = (bookings ?? []).filter((b) => b.status !== 'cancelled');
     return Object.fromEntries(
-      matrixTiles.map((t) => [
-        t.key,
-        Array.from({ length: 7 }, (_, i) => list.filter((b) => TRACKER_FILTERS[t.key](b, addDays(today, i - 6))).length),
-      ]),
+      matrixTiles.map((t) => [t.key, Array.from({ length: 7 }, (_, i) => list.filter((b) => TRACKER_FILTERS[t.key](b, addDays(today, i - 6))).length)]),
     ) as Record<TrackerKey, number[]>;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookings]);
 
-  // Top-bar search lands here via ?q=: jump to the first tab that has a match.
+  // Top-bar search lands here via ?q=: jump to the first bucket that has a match.
   useEffect(() => {
     setQuery(urlQuery);
     if (!urlQuery || !bookings) return;
@@ -486,133 +531,105 @@ function BookingMatrix() {
   const total = groups.all.length || 1;
 
   return (
-    <motion.section id="booking-tracker" {...fadeUp(0.4)} className={cn(card, 'scroll-mt-20 p-5 lg:p-6')}>
-      <SectionHeader
-        icon={CalendarCheck}
-        title="Booking Dispatch Matrix"
-        subtitle="Track all your bookings, stay updates and payouts in one place."
-        badge={<LiveBadge />}
+    <motion.section id="booking-tracker" {...fadeUp(0.35)} className={cn(card, 'scroll-mt-20 overflow-hidden')}>
+      <CardHeader
+        title="Booking dispatch matrix"
+        description="Every stay, movement and payout across your portfolio"
+        badge={<LiveDot />}
         action={
-          <Button asChild variant="outline" size="sm" className="h-8 rounded-full border-slate-300 text-xs font-semibold">
+          <Button asChild variant="outline" size="sm" className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
             <Link to="/supplier/bookings">
-              View all bookings <ArrowRight className="ml-1 h-3.5 w-3.5" />
+              View all <ArrowRight className="ml-1 h-3.5 w-3.5" />
             </Link>
           </Button>
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-        {matrixTiles.map((tile, i) => {
-          const c = tileColors[tile.color];
+      <div className="grid grid-cols-2 border-b border-zinc-100 sm:grid-cols-4 xl:grid-cols-7">
+        {matrixTiles.map((tile) => {
           const isActive = active === tile.key;
           const count = groups[tile.key].length;
           return (
-            <motion.button
+            <button
               key={tile.key}
               type="button"
               onClick={() => setActive(tile.key)}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.45 + i * 0.04 }}
-              whileHover={{ y: -2 }}
               className={cn(
-                'relative overflow-hidden rounded-xl border p-3.5 text-left transition-all',
-                isActive ? cn('border-2 shadow-md', c.active) : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm',
+                'group relative border-b border-r border-zinc-100 px-4 pb-3 pt-4 text-left transition-colors last:border-r-0 xl:border-b-0',
+                isActive ? 'bg-zinc-50' : 'hover:bg-zinc-50/60',
               )}
             >
-              <div className="flex items-center gap-2">
-                <span className={cn('flex h-7 w-7 items-center justify-center rounded-lg', c.icon)}>
-                  <tile.icon className="h-3.5 w-3.5" />
-                </span>
-                <p className="truncate text-xs font-semibold text-slate-700">{tile.label}</p>
-              </div>
-              {isLoading ? <Skeleton className="mt-3 h-7 w-10" /> : <p className="mt-2.5 text-2xl font-bold text-slate-900">{count}</p>}
-              <p className="mt-0.5 flex items-center gap-0.5 text-[11px] font-medium text-slate-500">
-                <ArrowUp className="h-3 w-3" style={{ color: c.stroke }} />
-                {tile.key === 'all' ? '+12% vs last month' : `${Math.round((count / total) * 100)}% of stays`}
+              {isActive && <motion.span layoutId="matrix-active" className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: tile.color }} />}
+              <p className={cn('flex items-center gap-1.5 text-xs font-medium', isActive ? 'text-zinc-900' : 'text-zinc-500')}>
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tile.color }} />
+                {tile.label}
               </p>
-              {sparks[tile.key] && <Sparkline values={sparks[tile.key]} color={c.stroke} className="absolute bottom-2 right-2 opacity-70" />}
-            </motion.button>
+              <div className="mt-2 flex items-end justify-between gap-2">
+                <div>
+                  {isLoading ? <Skeleton className="h-7 w-8" /> : <p className="text-2xl font-semibold leading-none tabular-nums text-zinc-900">{count}</p>}
+                  <p className="mt-1.5 text-[11px] tabular-nums text-zinc-400">{tile.key === 'all' ? 'active stays' : `${Math.round((count / total) * 100)}% of stays`}</p>
+                </div>
+                {sparks[tile.key] && <Sparkline values={sparks[tile.key]} color={tile.color} id={`spark-${tile.key}`} className="h-7 w-14 opacity-80" />}
+              </div>
+            </button>
           );
         })}
       </div>
 
-      <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap gap-1 rounded-full bg-slate-100 p-1">
-          {matrixTiles.map((tile) => {
-            const isActive = active === tile.key;
-            return (
-              <button
-                key={tile.key}
-                type="button"
-                onClick={() => setActive(tile.key)}
-                className={cn(
-                  'relative rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
-                  isActive ? 'text-white' : 'text-slate-600 hover:text-slate-900',
-                )}
-              >
-                {isActive && (
-                  <motion.span layoutId="matrix-tab" className="absolute inset-0 rounded-full bg-[#0b3d2f]" transition={{ type: 'spring', stiffness: 400, damping: 32 }} />
-                )}
-                <span className="relative">
-                  {tile.tab}
-                  <span className={cn('ml-1.5 rounded-full px-1.5 text-[10px] font-semibold', isActive ? 'bg-emerald-500 text-white' : 'bg-white text-slate-600')}>
-                    {groups[tile.key].length}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
+      <div className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter by reference, guest, property…"
+            className="h-8 rounded-md border-zinc-200 pl-8 text-xs shadow-none placeholder:text-zinc-400 focus-visible:ring-1 focus-visible:ring-emerald-600/40 focus-visible:ring-offset-0"
+          />
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative w-full lg:w-60">
-            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search bookings..."
-              className="h-9 rounded-full border-slate-200 pl-8 text-xs placeholder:text-slate-400 focus-visible:ring-emerald-500/40"
-            />
-          </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className={cn('h-9 rounded-full border-slate-200 text-xs', payment !== 'all' && 'border-emerald-300 bg-emerald-50 text-emerald-700')}>
-                <Filter className="mr-1 h-3.5 w-3.5" /> {payment === 'all' ? 'Filter' : payment} <ChevronDown className="ml-1 h-3.5 w-3.5" />
+              <Button variant="outline" size="sm" className={cn('h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none', payment !== 'all' && 'border-emerald-300 bg-emerald-50 text-emerald-800')}>
+                <Filter className="mr-1.5 h-3.5 w-3.5" />
+                <span className="capitalize">{payment === 'all' ? 'Settlement' : payment}</span>
+                <ChevronDown className="ml-1 h-3.5 w-3.5 text-zinc-400" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuLabel className="text-xs">Settlement</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs">Settlement status</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuRadioGroup value={payment} onValueChange={(v) => setPayment(v as 'all' | PaymentStatus)}>
                 {(['all', 'paid', 'pending', 'partial', 'refunded'] as const).map((p) => (
-                  <DropdownMenuRadioItem key={p} value={p} className="capitalize">
-                    {p === 'all' ? 'All settlements' : p}
+                  <DropdownMenuRadioItem key={p} value={p} className="text-xs capitalize">
+                    {p === 'all' ? 'All statuses' : p}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Button variant="outline" size="sm" className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export
+          </Button>
         </div>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
+      <div className="border-t border-zinc-100">
         <Table>
           <TableHeader>
-            <TableRow className="border-0 bg-[#0b3d2f] hover:bg-[#0b3d2f]">
-              {matrixColumns.map((h) => (
-                <TableHead key={h} className={cn('h-10 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-white/90', h === 'Action' && 'text-right')}>
+            <TableRow className="border-zinc-100 bg-zinc-50/80 hover:bg-zinc-50/80">
+              {matrixColumns.map((h, i) => (
+                <TableHead key={i} className={cn('h-9 whitespace-nowrap text-[11px] font-medium text-zinc-500 first:pl-5 last:pr-5', (h === 'Your payout' || h === '') && 'text-right')}>
                   {h}
-                  {h === 'Your payout' && <span className="ml-1 normal-case tracking-normal text-white/50">(incl. tax)</span>}
                 </TableHead>
               ))}
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              [...Array(4)].map((_, i) => (
-                <TableRow key={i} className="hover:bg-transparent">
-                  {matrixColumns.map((h) => (
-                    <TableCell key={h}>
+              [...Array(5)].map((_, i) => (
+                <TableRow key={i} className="border-zinc-100 hover:bg-transparent">
+                  {matrixColumns.map((_, j) => (
+                    <TableCell key={j} className="first:pl-5 last:pr-5">
                       <Skeleton className="h-4 w-full" />
                     </TableCell>
                   ))}
@@ -621,12 +638,12 @@ function BookingMatrix() {
             ) : rows.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={matrixColumns.length}>
-                  <div className="flex flex-col items-center justify-center py-12 text-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 ring-1 ring-slate-200">
-                      <CalendarX2 className="h-5 w-5 text-slate-400" />
+                  <div className="flex flex-col items-center justify-center py-14 text-center">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
+                      <CalendarX2 className="h-4 w-4 text-zinc-400" />
                     </div>
-                    <p className="mt-3 text-sm font-semibold text-slate-800">No bookings matching this filter</p>
-                    <p className="text-xs text-slate-500">Try another tab, clear the search or reset the filter.</p>
+                    <p className="mt-3 text-sm font-medium text-zinc-900">No bookings found</p>
+                    <p className="mt-0.5 text-xs text-zinc-500">Try another segment, clear the search or reset the settlement filter.</p>
                   </div>
                 </TableCell>
               </TableRow>
@@ -636,47 +653,52 @@ function BookingMatrix() {
                 return (
                   <motion.tr
                     key={b.id}
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.03 }}
-                    className="border-b border-slate-100 text-slate-700 transition-colors last:border-0 hover:bg-emerald-50/40"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: i * 0.025 }}
+                    onClick={() => setSelected(b)}
+                    className="cursor-pointer border-b border-zinc-100 text-[13px] text-zinc-700 transition-colors last:border-0 hover:bg-zinc-50"
                   >
-                    <TableCell className="font-mono text-xs font-semibold text-emerald-700">{b.reference}</TableCell>
+                    <TableCell className="pl-5 font-mono text-xs font-medium text-zinc-900">{b.reference}</TableCell>
                     <TableCell>
-                      <p className="whitespace-nowrap font-medium text-slate-900">{b.guestName}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {b.guests} guest{b.guests > 1 ? 's' : ''}
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[10px] font-semibold text-zinc-600">{initialsOf(b.guestName)}</span>
+                        <div className="leading-tight">
+                          <p className="whitespace-nowrap font-medium text-zinc-900">{b.guestName}</p>
+                          <p className="text-[11px] text-zinc-500">
+                            {b.guests} guest{b.guests > 1 ? 's' : ''}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="leading-tight">
+                      <p className="whitespace-nowrap text-zinc-900">{b.propertyName}</p>
+                      <p className="whitespace-nowrap text-[11px] text-zinc-500">
+                        {b.propertyCity} · {b.propertyPostcode}
                       </p>
                     </TableCell>
-                    <TableCell>
-                      <p className="whitespace-nowrap text-slate-900">{b.propertyName}</p>
-                      <p className="flex items-center gap-1 text-[11px] text-slate-500">
-                        <MapPin className="h-3 w-3" /> {b.propertyCity} · {b.propertyPostcode}
-                      </p>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs">{format(new Date(b.checkIn), 'd MMM yyyy')}</TableCell>
-                    <TableCell className="whitespace-nowrap text-xs">{format(new Date(b.checkOut), 'd MMM yyyy')}</TableCell>
-                    <TableCell className="min-w-[150px] text-xs">
-                      <span className={cn('font-semibold', s.className)}>{s.label}</span>
-                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <TableCell className="whitespace-nowrap tabular-nums">{format(new Date(b.checkIn), 'd MMM yyyy')}</TableCell>
+                    <TableCell className="whitespace-nowrap tabular-nums">{format(new Date(b.checkOut), 'd MMM yyyy')}</TableCell>
+                    <TableCell className="min-w-[170px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge tone={s.tone}>{s.label}</Badge>
+                        <span className="text-[11px] tabular-nums text-zinc-500">
+                          {s.elapsed}/{s.nights}n
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-zinc-100">
                         <div className={cn('h-full rounded-full', s.bar)} style={{ width: `${(s.elapsed / s.nights) * 100}%` }} />
                       </div>
                     </TableCell>
-                    <TableCell className="text-xs">
-                      {b.extensionNights > 0 ? (
-                        <Pill className={cn('normal-case', tone.violet)}>+{b.extensionNights} nights</Pill>
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap font-semibold text-slate-900">{formatMoney(b.payout + b.extensionPayout, currency)}</TableCell>
+                    <TableCell>{b.extensionNights > 0 ? <Badge tone="violet" dot={false}>+{b.extensionNights} nights</Badge> : <span className="text-zinc-300">—</span>}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right font-medium tabular-nums text-zinc-900">{formatMoney(b.payout + b.extensionPayout, currency)}</TableCell>
                     <TableCell>
-                      <Pill className={paymentStyles[b.paymentStatus]}>{b.paymentStatus}</Pill>
+                      <Badge tone={paymentTone[b.paymentStatus]} className="capitalize">{b.paymentStatus}</Badge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="pr-5 text-right" onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:bg-slate-100">
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-zinc-400 hover:text-zinc-900" aria-label={`Actions for ${b.reference}`}>
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -699,6 +721,16 @@ function BookingMatrix() {
           </TableBody>
         </Table>
       </div>
+      {!isLoading && (
+        <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-2.5 text-xs text-zinc-500">
+          <span>
+            Showing <b className="font-medium text-zinc-900">{rows.length}</b> of {groups[active].length} in {matrixTiles.find((t) => t.key === active)?.label.toLowerCase()}
+          </span>
+          <span className="tabular-nums">
+            Payout {formatMoney(rows.reduce((sum, b) => sum + b.payout + b.extensionPayout, 0), currency)}
+          </span>
+        </div>
+      )}
       <BookingSheet booking={selected} currency={currency} today={today} onClose={() => setSelected(null)} />
     </motion.section>
   );
@@ -716,27 +748,31 @@ function BookingSheet({ booking, currency, today, onClose }: { booking: Supplier
         ['Booked on', format(new Date(booking.bookedAt), 'd MMM yyyy, HH:mm')],
         ['Extensions', booking.extensionNights ? `+${booking.extensionNights} nights (${formatMoney(booking.extensionPayout, currency)})` : 'None'],
         ['Your payout', formatMoney(booking.payout + booking.extensionPayout, currency)],
-        ['Settlement', <Pill key="p" className={paymentStyles[booking.paymentStatus]}>{booking.paymentStatus}</Pill>],
+        ['Settlement', <Badge key="p" tone={paymentTone[booking.paymentStatus]} className="capitalize">{booking.paymentStatus}</Badge>],
       ]
     : [];
   return (
     <Sheet open={!!booking} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+      <SheetContent className="w-full overflow-y-auto font-sans sm:max-w-md">
         {booking && s && (
           <>
             <SheetHeader>
               <SheetTitle className="font-sans">Booking {booking.reference}</SheetTitle>
-              <SheetDescription className={s.className}>{s.label}</SheetDescription>
+              <SheetDescription asChild>
+                <div>
+                  <Badge tone={s.tone}>{s.label}</Badge>
+                </div>
+              </SheetDescription>
             </SheetHeader>
-            <dl className="mt-6 divide-y divide-slate-100 text-sm">
+            <dl className="mt-6 divide-y divide-zinc-100 text-sm">
               {rows.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 py-2.5">
-                  <dt className="text-slate-500">{k}</dt>
-                  <dd className="text-right font-medium text-slate-900">{v}</dd>
+                  <dt className="text-zinc-500">{k}</dt>
+                  <dd className="text-right font-medium text-zinc-900">{v}</dd>
                 </div>
               ))}
             </dl>
-            <Button asChild className="mt-6 w-full bg-emerald-600 hover:bg-emerald-700">
+            <Button asChild className="mt-6 w-full" style={{ backgroundColor: BRAND }}>
               <a href={`mailto:${booking.guestEmail}?subject=${encodeURIComponent(`Your stay ${booking.reference}`)}`}>
                 <MessageSquare className="mr-2 h-4 w-4" /> Message guest
               </a>
@@ -748,223 +784,139 @@ function BookingSheet({ booking, currency, today, onClose }: { booking: Supplier
   );
 }
 
-/* ---------------- Insights row ---------------- */
+/* ---------------- Property portfolio ---------------- */
 
-const tooltipStyle = {
-  backgroundColor: 'white',
-  border: '1px solid #e2e8f0',
-  borderRadius: '12px',
-  boxShadow: '0 10px 30px -10px rgba(15,23,42,0.2)',
-  fontSize: 12,
-};
-
-function BookingPerformance() {
-  const [period, setPeriod] = useState<TrendPeriod>('6m');
-  const { data, isLoading } = useSupplierTrend(period);
-  const first = data?.[0]?.bookings ?? 0;
-  const last = data?.[data.length - 1]?.bookings ?? 0;
-  const delta = first ? Math.round(((last - first) / first) * 100) : 0;
+function PropertyPortfolio() {
+  const { data: properties, isLoading } = useSupplierProperties();
+  const [status, setStatus] = useState<'all' | PropertyStatus>('all');
+  const list = (properties ?? []).filter((p) => status === 'all' || p.status === status).slice(0, 6);
 
   return (
-    <motion.section {...fadeUp(0.5)} className={cn(card, 'flex flex-col p-5 lg:col-span-6')}>
-      <div className="mb-2 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <TrendingUp className="h-4 w-4 text-emerald-600" /> Booking Performance
-          </h2>
-          <p className="text-xs text-slate-500">Track your performance and stay trends.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Pill className={delta >= 0 ? tone.emerald : tone.rose}>
-            {delta >= 0 ? '+' : ''}
-            {delta}%
-          </Pill>
-          <PeriodSelect value={period} onChange={setPeriod} />
-        </div>
-      </div>
-      <div className="h-[130px]">
-        {isLoading ? (
-          <Skeleton className="h-full w-full rounded-xl" />
-        ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 10, right: 6, left: 6, bottom: 0 }}>
-              <defs>
-                <linearGradient id="perfFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <XAxis dataKey="month" stroke="#94a3b8" fontSize={10} tickLine={false} axisLine={false} />
-              <Tooltip contentStyle={tooltipStyle} />
-              <Area type="monotone" dataKey="bookings" name="Bookings" stroke="#10b981" strokeWidth={2.5} fill="url(#perfFill)" dot={{ r: 3, fill: '#10b981', strokeWidth: 0 }} />
-            </AreaChart>
-          </ResponsiveContainer>
-        )}
+    <motion.section {...fadeUp(0.4)} className={cn(card, 'lg:col-span-8')}>
+      <CardHeader
+        title="Property portfolio"
+        description={properties ? `${properties.filter((p) => p.status === 'active').length} of ${properties.length} listings live` : 'Loading listings…'}
+        action={
+          <div className="flex rounded-md border border-zinc-200 p-0.5">
+            {(['all', 'active', 'inactive'] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setStatus(s)}
+                className={cn('rounded px-2.5 py-1 text-xs font-medium capitalize transition-colors', status === s ? 'bg-zinc-900 text-white' : 'text-zinc-500 hover:text-zinc-900')}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        }
+      />
+      <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
+        {isLoading
+          ? [...Array(6)].map((_, i) => <Skeleton key={i} className="h-64 rounded-lg" />)
+          : list.map((p, i) => (
+              <motion.article
+                key={p.id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.05 * i }}
+                className="group overflow-hidden rounded-lg border border-zinc-200 bg-white transition-shadow hover:shadow-md"
+              >
+                <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
+                  <img src={p.image} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                  <div className="absolute left-2.5 top-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-white/95 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700 shadow-sm">
+                      <span className={cn('h-1.5 w-1.5 rounded-full', p.status === 'active' ? 'bg-emerald-500' : 'bg-zinc-400')} />
+                      {p.status === 'active' ? 'Live' : 'Paused'}
+                    </span>
+                  </div>
+                </div>
+                <div className="p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-semibold text-zinc-900">{p.name}</h3>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-zinc-500">
+                        <MapPin className="h-3 w-3" /> {p.city} · {p.postcode}
+                      </p>
+                    </div>
+                    {p.status === 'active' && (
+                      <div className="text-right">
+                        <p className="text-sm font-semibold tabular-nums text-zinc-900">{p.occupancy}%</p>
+                        <p className="text-[10px] text-zinc-400">occupied</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="mt-3 flex items-center gap-3 text-xs text-zinc-500">
+                    <span className="flex items-center gap-1">
+                      <Users className="h-3.5 w-3.5" /> {p.maxGuests}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <BedDouble className="h-3.5 w-3.5" /> {p.beds}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Bath className="h-3.5 w-3.5" /> {p.baths}
+                    </span>
+                    <Link to="/supplier/properties" className="ml-auto inline-flex items-center gap-0.5 font-medium text-zinc-900 hover:text-emerald-700">
+                      Manage <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </motion.article>
+            ))}
       </div>
     </motion.section>
   );
 }
 
-function OccupancyCard({ rate, delta, loading }: { rate?: number; delta?: number; loading: boolean }) {
-  const r = 26;
-  const circ = 2 * Math.PI * r;
-  return (
-    <motion.section {...fadeUp(0.55)} className="flex flex-col justify-between rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-5 lg:col-span-3">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-        <Building2 className="h-4 w-4 text-emerald-600" /> Occupancy Rate
-      </h2>
-      <div className="mt-4 flex items-center gap-4">
-        <div className="relative h-16 w-16">
-          <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
-            <circle cx="32" cy="32" r={r} fill="none" stroke="#d1fae5" strokeWidth="7" />
-            <motion.circle
-              cx="32"
-              cy="32"
-              r={r}
-              fill="none"
-              stroke="#10b981"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeDasharray={circ}
-              initial={{ strokeDashoffset: circ }}
-              animate={{ strokeDashoffset: circ * (1 - (rate ?? 0) / 100) }}
-              transition={{ duration: 1.1, ease: 'easeOut' }}
-            />
-          </svg>
-          <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-900">{loading ? '—' : `${rate}%`}</span>
-        </div>
-        <div>
-          <p className="flex items-center gap-0.5 text-sm font-semibold text-emerald-600">
-            <ArrowUp className="h-3.5 w-3.5" /> +{delta ?? 0}%
-          </p>
-          <p className="text-xs text-slate-500">vs last month</p>
-        </div>
-      </div>
-    </motion.section>
-  );
-}
-
-function AverageStayCard({ nights, delta, loading }: { nights?: number; delta?: number; loading: boolean }) {
-  return (
-    <motion.section {...fadeUp(0.6)} className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/60 p-5 lg:col-span-3">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500">
-          <Star className="h-3 w-3 fill-white text-white" />
-        </span>
-        Average Stay
-      </h2>
-      <div className="mt-4">
-        {loading ? <Skeleton className="h-8 w-28" /> : <p className="text-2xl font-extrabold text-amber-800">{nights} Nights</p>}
-        <p className="flex items-center gap-0.5 text-xs font-semibold text-amber-600">
-          <ArrowUp className="h-3 w-3" /> +{delta ?? 0}% vs last month
-        </p>
-      </div>
-      <BedDouble className="pointer-events-none absolute bottom-3 right-4 h-10 w-10 text-amber-400/60" />
-    </motion.section>
-  );
-}
+/* ---------------- Reservation feed ---------------- */
 
 function ReservationFeed() {
   const { data: bookings, isLoading } = useSupplierBookings();
-  const recent = [...(bookings ?? [])].sort((a, b) => b.bookedAt.localeCompare(a.bookedAt)).slice(0, 5);
-  const avatarTones = ['bg-emerald-100 text-emerald-700', 'bg-blue-100 text-blue-700', 'bg-amber-100 text-amber-700', 'bg-violet-100 text-violet-700', 'bg-rose-100 text-rose-700'];
+  const { data: profile } = useSupplierProfile();
+  const currency = profile?.currency ?? 'GBP';
+  const recent = [...(bookings ?? [])].sort((a, b) => b.bookedAt.localeCompare(a.bookedAt)).slice(0, 7);
 
   return (
-    <motion.section {...fadeUp(0.65)} className={cn(card, 'p-5 lg:col-span-6 xl:col-span-5')}>
-      <SectionHeader
-        icon={Home}
-        title="Recent Reservation Feed"
-        badge={<LiveBadge />}
+    <motion.section {...fadeUp(0.45)} className={cn(card, 'flex flex-col lg:col-span-4')}>
+      <CardHeader
+        title="Recent reservations"
+        badge={<LiveDot />}
         action={
-          <Link to="/supplier/bookings" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline">
-            View all <ArrowRight className="h-3.5 w-3.5" />
+          <Link to="/supplier/bookings" className="text-xs font-medium text-zinc-500 hover:text-zinc-900">
+            View all
           </Link>
         }
       />
-      <Table className="[&_td]:px-2 [&_th]:px-2">
-        <TableHeader>
-          <TableRow className="border-slate-200 hover:bg-transparent">
-            {['Guest', 'Property', 'Stay dates', 'Status'].map((h) => (
-              <TableHead key={h} className={cn('h-8 text-[10px] font-semibold uppercase tracking-wider text-slate-500', h === 'Status' && 'text-right')}>
-                {h}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading
-            ? [...Array(5)].map((_, i) => (
-                <TableRow key={i} className="hover:bg-transparent">
-                  <TableCell colSpan={4}>
-                    <Skeleton className="h-6 w-full" />
-                  </TableCell>
-                </TableRow>
-              ))
-            : recent.map((b, i) => (
-                <TableRow key={b.id} className="border-slate-100 text-slate-700 hover:bg-emerald-50/40">
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold', avatarTones[i % avatarTones.length])}>
-                        {b.guestName[0]}
-                      </span>
-                      <span className="whitespace-nowrap text-xs font-medium text-slate-900">{b.guestName}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="max-w-[140px] truncate text-xs">{b.propertyName}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs">
+      <ol className="flex-1 divide-y divide-zinc-100">
+        {isLoading
+          ? [...Array(6)].map((_, i) => (
+              <li key={i} className="px-5 py-3">
+                <Skeleton className="h-9 w-full" />
+              </li>
+            ))
+          : recent.map((b) => (
+              <li key={b.id} className="flex items-start gap-3 px-5 py-3">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-600/10">
+                  {initialsOf(b.guestName)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] text-zinc-600">
+                    <span className="font-medium text-zinc-900">{b.guestName}</span> booked {b.propertyName}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
+                    <CalendarClock className="h-3 w-3" />
                     {format(new Date(b.checkIn), 'd MMM')} – {format(new Date(b.checkOut), 'd MMM')}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Pill className={b.status === 'confirmed' ? tone.emerald : tone.amber}>
-                      {b.status === 'confirmed' && <Check className="h-3 w-3" />}
-                      {b.status}
-                    </Pill>
-                  </TableCell>
-                </TableRow>
-              ))}
-        </TableBody>
-      </Table>
-    </motion.section>
-  );
-}
-
-function PerformanceTrend() {
-  const [period, setPeriod] = useState<TrendPeriod>('6m');
-  const { data, isLoading } = useSupplierTrend(period);
-  const { data: profile } = useSupplierProfile();
-  const currency = profile?.currency ?? 'GBP';
-
-  return (
-    <motion.section {...fadeUp(0.7)} className={cn(card, 'flex flex-col p-5 lg:col-span-6 xl:col-span-7')}>
-      <SectionHeader icon={LineChartIcon} title="Performance Trend" subtitle="Bookings and your payout by check-in month" action={<PeriodSelect value={period} onChange={setPeriod} />} />
-      <div className="min-h-[240px] flex-1">
-        {isLoading ? (
-          <Skeleton className="h-full min-h-[240px] w-full rounded-xl" />
-        ) : (
-          <ResponsiveContainer width="100%" height={250}>
-            <AreaChart data={data} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
-              <defs>
-                <linearGradient id="trendBookings" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity={0.25} />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="trendPayout" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.2} />
-                  <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <Legend verticalAlign="top" align="center" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, paddingBottom: 8 }} />
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis yAxisId="left" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
-              <YAxis yAxisId="right" orientation="right" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v: number) => `${Math.round(v / 1000)}k`} />
-              <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => (name === 'Supplier payout (£)' ? formatMoney(value, currency) : value)} />
-              <Area yAxisId="left" type="monotone" dataKey="bookings" name="Booking count" stroke="#10b981" strokeWidth={2.5} fill="url(#trendBookings)" dot={{ r: 3.5, fill: '#10b981', strokeWidth: 0 }} activeDot={{ r: 5 }} />
-              <Area yAxisId="right" type="monotone" dataKey="payout" name="Supplier payout (£)" stroke="#3b82f6" strokeWidth={2.5} fill="url(#trendPayout)" dot={{ r: 3.5, fill: '#3b82f6', strokeWidth: 0 }} activeDot={{ r: 5 }} />
-            </AreaChart>
-          </ResponsiveContainer>
-        )}
-      </div>
+                    <span className="text-zinc-300">·</span>
+                    {formatDistanceToNowStrict(new Date(b.bookedAt), { addSuffix: true })}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[13px] font-medium tabular-nums text-zinc-900">{formatMoney(b.payout + b.extensionPayout, currency)}</p>
+                  <p className={cn('text-[11px] font-medium capitalize', b.status === 'confirmed' ? 'text-emerald-600' : 'text-amber-600')}>{b.status}</p>
+                </div>
+              </li>
+            ))}
+      </ol>
     </motion.section>
   );
 }
@@ -975,33 +927,41 @@ const countGuests = (list: SupplierBooking[]) => list.reduce((sum, b) => sum + b
 
 export default function SupplierDashboard() {
   const { data: stats, isLoading: statsLoading } = useSupplierStats();
+  const { data: profile } = useSupplierProfile();
   const { data: bookings } = useSupplierBookings();
+  const { data: trend } = useSupplierTrend('12m');
   const { groups } = useBookingTracker(bookings);
+  const currency = profile?.currency ?? 'GBP';
+  const series = (key: 'bookings' | 'payout' | 'occupancy') => (trend ?? []).slice(-8).map((p) => p[key]);
+  const thisMonth = trend?.[trend.length - 1];
 
   return (
-    <SupplierLayout>
-      <div className="mx-auto max-w-[1600px] space-y-6 [&_h2]:font-sans [&_h3]:font-sans">
-        <Hero inHouse={countGuests(groups.inHouse)} arriving={countGuests(groups.arriving)} leaving={countGuests(groups.leaving)} />
+    <SupplierLayout title="Dashboard">
+      <div className="mx-auto max-w-[1480px] space-y-6">
+        <Hero
+          inHouse={countGuests(groups.inHouse)}
+          arriving={countGuests(groups.arriving)}
+          leaving={countGuests(groups.leaving)}
+          monthPayout={thisMonth ? formatMoney(thisMonth.payout, currency) : undefined}
+        />
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <StatCard index={0} icon={Building2} accent="emerald" label="Total properties" hint="Live in portfolio" value={stats?.totalProperties} trend={`+${stats?.newPropertiesThisMonth ?? 0} this month`} href="/supplier/properties" loading={statsLoading} />
-          <StatCard index={1} icon={CalendarClock} accent="blue" label="Upcoming bookings" hint="Next 14 days" value={stats?.upcomingBookings14d} trend={`+${stats?.upcomingDelta ?? 0}%`} href="/supplier/bookings" loading={statsLoading} />
-          <StatCard index={2} icon={CalendarCheck} accent="amber" label="Total bookings" hint="Lifetime bookings" value={stats?.totalBookings} trend={`+${stats?.totalBookingsDelta ?? 0}%`} href="/supplier/bookings" loading={statsLoading} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard index={0} label="Total properties" value={stats?.totalProperties} delta={stats?.newPropertiesThisMonth ?? 0} deltaSuffix="" hint="new this month" series={[4, 4, 5, 5, 5, 6, 6, stats?.totalProperties ?? 7]} color="#18181b" href="/supplier/properties" loading={statsLoading} />
+          <KpiCard index={1} label="Upcoming · next 14 days" value={stats?.upcomingBookings14d} delta={stats?.upcomingDelta ?? 0} hint="vs prior period" series={series('bookings')} color="#2563eb" href="/supplier/bookings" loading={statsLoading} />
+          <KpiCard index={2} label="Total bookings" value={stats?.totalBookings} delta={stats?.totalBookingsDelta ?? 0} hint="vs last month" series={series('payout')} color="#059669" href="/supplier/bookings" loading={statsLoading} />
+          <KpiCard index={3} label="Occupancy rate" value={stats ? `${stats.occupancyRate}%` : undefined} delta={stats?.occupancyDelta ?? 0} hint="vs last month" series={series('occupancy')} color="#d97706" href="/supplier/properties" loading={statsLoading} />
         </div>
 
-        <PropertyPortfolio />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <PerformanceTrend />
+          <PortfolioHealth />
+        </div>
 
         <BookingMatrix />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <BookingPerformance />
-          <OccupancyCard rate={stats?.occupancyRate} delta={stats?.occupancyDelta} loading={statsLoading} />
-          <AverageStayCard nights={stats?.avgStayNights} delta={stats?.avgStayDelta} loading={statsLoading} />
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <PropertyPortfolio />
           <ReservationFeed />
-          <PerformanceTrend />
         </div>
       </div>
     </SupplierLayout>

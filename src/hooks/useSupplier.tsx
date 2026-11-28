@@ -38,6 +38,7 @@ export interface SupplierProperty {
   maxGuests: number;
   beds: number;
   baths: number;
+  occupancy: number;
   status: PropertyStatus;
 }
 
@@ -77,6 +78,7 @@ export interface SupplierTrendPoint {
   month: string;
   bookings: number;
   payout: number;
+  occupancy: number;
 }
 
 export type TrendPeriod = '3m' | '6m' | '12m';
@@ -97,13 +99,13 @@ const GUESTS = [
   'Grace Walker', 'Mia Thompson',
 ];
 const PROPERTIES: SupplierProperty[] = [
-  { id: 'p-1', name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH', image: property1, maxGuests: 4, beds: 2, baths: 1, status: 'active' },
-  { id: 'p-2', name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB', image: property2, maxGuests: 4, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-3', name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE', image: property3, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-4', name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX', image: property4, maxGuests: 2, beds: 1, baths: 1, status: 'inactive' },
-  { id: 'p-5', name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN', image: property5, maxGuests: 4, beds: 2, baths: 2, status: 'active' },
-  { id: 'p-6', name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN', image: property6, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-7', name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
+  { id: 'p-1', occupancy: 96, name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH', image: property1, maxGuests: 4, beds: 2, baths: 1, status: 'active' },
+  { id: 'p-2', occupancy: 91, name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB', image: property2, maxGuests: 4, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-3', occupancy: 88, name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE', image: property3, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-4', occupancy: 0, name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX', image: property4, maxGuests: 2, beds: 1, baths: 1, status: 'inactive' },
+  { id: 'p-5', occupancy: 84, name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN', image: property5, maxGuests: 4, beds: 2, baths: 2, status: 'active' },
+  { id: 'p-6', occupancy: 93, name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN', image: property6, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-7', occupancy: 0, name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
 ];
 const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
 
@@ -150,7 +152,7 @@ function buildMockTrend(period: TrendPeriod): SupplierTrendPoint[] {
     const date = subMonths(now, months - 1 - i);
     const seed = date.getFullYear() * 12 + date.getMonth();
     const bookings = 14 + Math.round(6 * Math.sin(seed / 1.7));
-    return { month: format(date, 'MMM'), bookings, payout: bookings * (420 + ((seed * 53) % 160)) };
+    return { month: format(date, 'MMM'), bookings, payout: bookings * (420 + ((seed * 53) % 160)), occupancy: 74 + ((seed * 7) % 19) };
   });
 }
 

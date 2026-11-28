@@ -3,21 +3,21 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import {
-  LayoutDashboard,
-  Building2,
-  UploadCloud,
-  CalendarCheck,
-  Search,
   Bell,
+  Building2,
+  CalendarCheck,
   CalendarDays,
-  ChevronDown,
   ChevronRight,
-  LifeBuoy,
+  ChevronsUpDown,
+  HelpCircle,
+  LayoutDashboard,
   LogOut,
   Menu,
-  X,
+  Search,
   Settings,
+  UploadCloud,
   User,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,32 +30,40 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/hooks/useAuth';
-import { useSupplierProfile } from '@/hooks/useSupplier';
+import { useSupplierBookings, useSupplierProfile } from '@/hooks/useSupplier';
 import { cn } from '@/lib/utils';
 
-const navItems = [
-  { href: '/supplier', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/supplier/properties', label: 'Properties', icon: Building2 },
-  { href: '/supplier/bulk-upload', label: 'Bulk upload', icon: UploadCloud },
-  { href: '/supplier/bookings', label: 'Bookings', icon: CalendarCheck },
+const navGroups = [
+  { label: 'Overview', items: [{ href: '/supplier', label: 'Dashboard', icon: LayoutDashboard }] },
+  {
+    label: 'Portfolio',
+    items: [
+      { href: '/supplier/properties', label: 'Properties', icon: Building2 },
+      { href: '/supplier/bulk-upload', label: 'Bulk upload', icon: UploadCloud },
+    ],
+  },
+  { label: 'Operations', items: [{ href: '/supplier/bookings', label: 'Bookings', icon: CalendarCheck, badge: true }] },
 ];
 
 const notifications = [
-  { title: 'New booking received', body: 'Riverside Loft · 3 nights', time: '5m ago' },
-  { title: 'Stay extended', body: 'Old Town Apartment · +3 nights', time: '1h ago' },
-  { title: 'Payout processed', body: 'Weekly payout sent to your bank', time: 'Yesterday' },
+  { title: 'New booking received', body: 'Riverside Loft · 3 nights', time: '5m ago', unread: true },
+  { title: 'Stay extended', body: 'Old Town Apartment · +3 nights', time: '1h ago', unread: true },
+  { title: 'Payout processed', body: 'Weekly payout sent to your bank', time: 'Yesterday', unread: false },
 ];
 
 interface SupplierLayoutProps {
   children: React.ReactNode;
+  title?: string;
 }
 
-export function SupplierLayout({ children }: SupplierLayoutProps) {
+export function SupplierLayout({ children, title = 'Dashboard' }: SupplierLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { data: profile } = useSupplierProfile();
+  const { data: bookings } = useSupplierBookings();
+  const upcomingCount = (bookings ?? []).filter((b) => new Date(b.checkIn) > new Date()).length;
   const today = new Date();
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchParams] = useSearchParams();
@@ -95,147 +103,136 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f7f5] text-slate-900">
+    <div className="min-h-screen bg-zinc-50 font-sans text-zinc-900 antialiased [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
       <AnimatePresence>
         {sidebarOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="lg:hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm"
+            className="fixed inset-0 z-50 bg-zinc-900/30 backdrop-blur-[2px] lg:hidden"
             onClick={() => setSidebarOpen(false)}
           />
         )}
       </AnimatePresence>
 
-      {/* Sidebar */}
       <aside
         className={cn(
-          'fixed top-0 left-0 z-50 h-full w-64 transition-transform duration-300 lg:translate-x-0',
-          'bg-gradient-to-b from-[#0d3b2f] to-[#082a21] text-white',
+          'fixed left-0 top-0 z-50 flex h-full w-60 flex-col border-r border-zinc-200 bg-white transition-transform duration-300 lg:translate-x-0',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between px-6 py-6">
-            <Link to="/supplier" className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 shadow-lg shadow-emerald-900/40">
-                <Building2 className="h-5 w-5 text-white" />
-              </div>
-              <div>
-                <p className="font-sans text-lg font-extrabold leading-none tracking-tight">GRHUM.</p>
-                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/60">
-                  Supplier portal
-                </p>
-              </div>
-            </Link>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setSidebarOpen(false)}
-              className="text-white hover:bg-white/10 hover:text-white lg:hidden"
-            >
-              <X className="h-5 w-5" />
-            </Button>
-          </div>
+        <div className="flex h-14 items-center justify-between border-b border-zinc-100 px-4">
+          <Link to="/supplier" className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[#0f3d2e] text-[13px] font-bold text-white">G</span>
+            <span className="text-[15px] font-semibold tracking-tight">Grhum</span>
+            <span className="rounded border border-zinc-200 px-1.5 py-px text-[10px] font-medium text-zinc-500">Partner</span>
+          </Link>
+          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(false)} className="h-8 w-8 lg:hidden">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
 
-          <p className="px-6 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Manage</p>
-          <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-            {navItems.map((item) => {
-              const isActive = location.pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={cn(
-                    'group relative flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors duration-200',
-                    isActive ? 'text-white' : 'text-white/65 hover:bg-white/[0.06] hover:text-white',
-                  )}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="supplier-nav-active"
-                      className="absolute inset-0 rounded-xl bg-emerald-500 shadow-md shadow-emerald-950/40"
-                      transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                    />
-                  )}
-                  <item.icon className="relative h-4 w-4" />
-                  <span className="relative">{item.label}</span>
-                  {isActive && <ChevronRight className="relative ml-auto h-4 w-4" />}
-                </Link>
-              );
-            })}
-          </nav>
+        <div className="p-3">
+          <button className="flex w-full items-center gap-2.5 rounded-lg border border-zinc-200 px-2.5 py-2 text-left transition-colors hover:bg-zinc-50">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-50 text-[11px] font-semibold text-emerald-700">
+              {(profile?.companyName ?? 'S').slice(0, 2).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-[13px] font-medium">{profile?.companyName ?? '—'}</span>
+              <span className="block text-[11px] text-zinc-500">Partner #{profile?.partnerId ?? '—'}</span>
+            </span>
+            <ChevronsUpDown className="h-3.5 w-3.5 text-zinc-400" />
+          </button>
+        </div>
 
-          <div className="m-4 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <LifeBuoy className="h-4 w-4 text-emerald-300" /> Need help?
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              <p className="px-2.5 pb-1.5 text-[11px] font-medium text-zinc-400">{group.label}</p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const isActive = location.pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      onClick={() => setSidebarOpen(false)}
+                      className={cn(
+                        'relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors',
+                        isActive ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900',
+                      )}
+                    >
+                      {isActive && <motion.span layoutId="supplier-nav" className="absolute -left-3 top-1.5 h-5 w-[3px] rounded-r bg-emerald-600" />}
+                      <item.icon className={cn('h-4 w-4', isActive ? 'text-emerald-700' : 'text-zinc-400')} />
+                      {item.label}
+                      {'badge' in item && upcomingCount > 0 && (
+                        <span className="ml-auto rounded-full bg-zinc-100 px-1.5 text-[11px] font-medium tabular-nums text-zinc-600">{upcomingCount}</span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-white/55">
-              Our partner team can help with listings, bookings and payments.
-            </p>
-            <Button size="sm" className="mt-3 h-8 w-full bg-white text-xs text-emerald-900 hover:bg-emerald-50" asChild>
-              <a href="mailto:partners@example.com">
-                Contact support <ChevronRight className="ml-1 h-3 w-3" />
-              </a>
-            </Button>
-          </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-zinc-100 p-3">
+          <a href="mailto:partners@example.com" className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900">
+            <HelpCircle className="h-4 w-4 text-zinc-400" /> Partner support
+          </a>
+          <a href="#" onClick={(e) => e.preventDefault()} className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900">
+            <Settings className="h-4 w-4 text-zinc-400" /> Settings
+          </a>
         </div>
       </aside>
 
-      <div className="relative lg:ml-64">
-        {/* Top bar */}
-        <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
-          <div className="flex h-16 items-center gap-3 px-4 lg:px-8">
-            <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)} className="lg:hidden">
-              <Menu className="h-5 w-5" />
+      <div className="lg:pl-60">
+        <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/80 backdrop-blur-xl">
+          <div className="flex h-14 items-center gap-3 px-4 lg:px-8">
+            <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)} className="h-8 w-8 lg:hidden">
+              <Menu className="h-4 w-4" />
             </Button>
+            <nav className="hidden items-center gap-1.5 text-[13px] md:flex">
+              <span className="text-zinc-500">Supplier</span>
+              <ChevronRight className="h-3.5 w-3.5 text-zinc-300" />
+              <span className="font-medium text-zinc-900">{title}</span>
+            </nav>
 
-            <form onSubmit={handleSearch} className="relative w-full max-w-md">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <form onSubmit={handleSearch} className="relative ml-auto w-full max-w-sm">
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
               <Input
                 ref={searchRef}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search property, reference, city or postcode..."
-                className="h-10 rounded-xl border-slate-200 bg-slate-50 pl-9 pr-16 text-sm placeholder:text-slate-400 focus-visible:bg-white focus-visible:ring-emerald-500/40"
+                placeholder="Search bookings, guests, postcodes…"
+                className="h-8 rounded-md border-zinc-200 bg-zinc-50 pl-8 pr-14 text-[13px] shadow-none placeholder:text-zinc-400 focus-visible:bg-white focus-visible:ring-1 focus-visible:ring-emerald-600/40 focus-visible:ring-offset-0"
               />
-              <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:block">
-                Ctrl K
-              </kbd>
+              <kbd className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-zinc-200 bg-white px-1.5 font-mono text-[10px] text-zinc-500 sm:block">⌘K</kbd>
             </form>
 
-            <div className="ml-auto flex items-center gap-2">
-              <div className="hidden items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 md:flex">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50">
-                  <CalendarDays className="h-4 w-4 text-emerald-600" />
-                </span>
-                <div className="leading-tight">
-                  <p className="text-xs font-semibold text-slate-800">{format(today, 'EEEE')}</p>
-                  <p className="text-[10px] text-slate-500">{format(today, 'd MMM yyyy')}</p>
-                </div>
-              </div>
-
+            <div className="flex items-center gap-1">
+              <span className="hidden items-center gap-1.5 px-2 text-[13px] text-zinc-500 xl:flex">
+                <CalendarDays className="h-3.5 w-3.5" /> {format(today, 'EEE, d MMM yyyy')}
+              </span>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative h-10 w-10 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                  >
+                  <Button variant="ghost" size="icon" className="relative h-8 w-8 text-zinc-500 hover:text-zinc-900" aria-label="Notifications">
                     <Bell className="h-4 w-4" />
-                    <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                    <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-600 ring-2 ring-white" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-80">
-                  <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
+                <DropdownMenuContent align="end" className="w-80 p-0">
+                  <DropdownMenuLabel className="px-3 py-2.5 text-[13px]">Notifications</DropdownMenuLabel>
+                  <DropdownMenuSeparator className="my-0" />
                   {notifications.map((n) => (
-                    <DropdownMenuItem key={n.title} className="flex flex-col items-start gap-0.5 py-2">
-                      <span className="text-sm font-medium">{n.title}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {n.body} · {n.time}
+                    <DropdownMenuItem key={n.title} className="flex items-start gap-2.5 rounded-none px-3 py-2.5">
+                      <span className={cn('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', n.unread ? 'bg-emerald-600' : 'bg-transparent')} />
+                      <span>
+                        <span className="block text-[13px] font-medium">{n.title}</span>
+                        <span className="block text-xs text-zinc-500">
+                          {n.body} · {n.time}
+                        </span>
                       </span>
                     </DropdownMenuItem>
                   ))}
@@ -244,19 +241,15 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 text-left transition-colors hover:bg-slate-50">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-[11px] font-bold text-emerald-700">
-                      {initials}
-                    </span>
-                    <span className="hidden leading-tight sm:block">
-                      <span className="block text-xs font-semibold text-slate-800">{accountName}</span>
-                      <span className="block text-[10px] text-slate-500">Supplier account</span>
-                    </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                  <button className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#0f3d2e] text-[11px] font-semibold text-white ring-offset-2 transition hover:ring-2 hover:ring-zinc-200" aria-label="Account menu">
+                    {initials}
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="truncate">{user?.email ?? accountName}</DropdownMenuLabel>
+                  <DropdownMenuLabel className="leading-tight">
+                    <span className="block text-[13px]">{accountName}</span>
+                    <span className="block truncate text-xs font-normal text-zinc-500">{user?.email ?? 'Supplier account'}</span>
+                  </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem>
                     <User className="mr-2 h-4 w-4" /> Profile
@@ -274,7 +267,7 @@ export function SupplierLayout({ children }: SupplierLayoutProps) {
           </div>
         </header>
 
-        <main className="px-4 py-6 lg:px-8">{children}</main>
+        <main className="px-4 py-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
   );
