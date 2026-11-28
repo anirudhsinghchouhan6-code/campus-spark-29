@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { format } from 'date-fns';
@@ -76,9 +76,12 @@ export default function SupplierBookings() {
   const [selected, setSelected] = useState<SupplierBooking | null>(null);
 
   const urlQuery = params.get('q') ?? '';
+  const typedQuery = useRef<string | null>(null);
   useEffect(() => {
+    const typed = typedQuery.current === urlQuery;
+    typedQuery.current = null;
     setQuery(urlQuery);
-    if (urlQuery) {
+    if (urlQuery && !typed) {
       setTab('all');
       setPayment('all');
       setProperty('all');
@@ -87,6 +90,7 @@ export default function SupplierBookings() {
 
   const updateQuery = (value: string) => {
     setQuery(value);
+    typedQuery.current = value;
     setParams(value ? { q: value } : {}, { replace: true });
   };
 
