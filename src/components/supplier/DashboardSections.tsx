@@ -41,6 +41,7 @@ import {
   formatMoney,
   nightsBetween,
   useBookingTracker,
+  useDecideExtension,
   useSupplierBookings,
   useSupplierCancellations,
   useSupplierProfile,
@@ -574,15 +575,18 @@ export function TopPerformance() {
 
 export function ExtensionManagement() {
   const { bookings, isLoading } = useFilteredData();
-  const [decisions, setDecisions] = useState<Record<string, 'approved' | 'declined'>>({});
+  const decideExtension = useDecideExtension();
   const extensions = bookings.filter((b) => b.extensionNights > 0 && b.status !== 'cancelled');
-  const statusOf = (b: SupplierBooking) => decisions[b.id] ?? b.extensionStatus;
-  const pending = extensions.filter((b) => statusOf(b) === 'pending').length;
+  const pending = extensions.filter((b) => b.extensionStatus === 'pending').length;
 
-  const decide = (b: SupplierBooking, d: 'approved' | 'declined') => {
-    setDecisions((s) => ({ ...s, [b.id]: d }));
-    toast.success(`Extension ${d} for ${b.guestName}`, { description: `${b.reference} · ${b.extensionNights} nights` });
-  };
+  const decide = (b: SupplierBooking, decision: 'approved' | 'declined') =>
+    decideExtension.mutate(
+      { id: b.id, decision },
+      {
+        onSuccess: () => toast.success(`Extension ${decision} for ${b.guestName}`, { description: `${b.reference} · ${b.extensionNights} nights` }),
+        onError: () => toast.error('Could not update the extension'),
+      },
+    );
 
   return (
     <motion.section {...fadeUp(0.12)} className={cn(card, 'flex flex-col')}>
@@ -597,7 +601,7 @@ export function ExtensionManagement() {
         {isLoading && Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-36" />)}
         {!isLoading && extensions.length === 0 && <p className="py-10 text-center text-sm text-zinc-500">No extension requests in this period.</p>}
         {extensions.map((b) => {
-          const status = statusOf(b);
+          const status = b.extensionStatus;
           const total = nightsBetween(b.checkIn, b.checkOut);
           const original = new Date(b.checkOut);
           original.setDate(original.getDate() - b.extensionNights);
@@ -613,7 +617,7 @@ export function ExtensionManagement() {
                     </p>
                   </div>
                 </div>
-                <Badge tone={status === 'pending' ? 'amber' : status === 'declined' ? 'red' : 'green'}>{status === 'pending' ? 'Pending approval' : status === 'declined' ? 'Declined' : 'Active'}</Badge>
+                <Badge tone={status === 'pending' ? 'amber' : 'green'}>{status === 'pending' ? 'Pending approval' : 'Active'}</Badge>
               </div>
               <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
                 <div className="rounded-lg bg-zinc-50 px-3 py-2">
@@ -634,10 +638,10 @@ export function ExtensionManagement() {
               </div>
               {status === 'pending' && (
                 <div className="mt-3 flex gap-2">
-                  <Button size="sm" className="h-8 flex-1 bg-[#0f3d2e] text-xs hover:bg-[#0b2f23]" onClick={() => decide(b, 'approved')}>
+                  <Button size="sm" className="h-8 flex-1 bg-[#0f3d2e] text-xs hover:bg-[#0b2f23]" disabled={decideExtension.isPending} onClick={() => decide(b, 'approved')}>
                     <Check className="mr-1 h-3.5 w-3.5" /> Approve
                   </Button>
-                  <Button size="sm" variant="outline" className="h-8 flex-1 border-zinc-200 text-xs" onClick={() => decide(b, 'declined')}>
+                  <Button size="sm" variant="outline" className="h-8 flex-1 border-zinc-200 text-xs" disabled={decideExtension.isPending} onClick={() => decide(b, 'declined')}>
                     <X className="mr-1 h-3.5 w-3.5" /> Decline
                   </Button>
                 </div>

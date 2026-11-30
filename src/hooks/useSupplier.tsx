@@ -134,6 +134,7 @@ export interface SupplierApi {
   getTrend(period: TrendPeriod): Promise<SupplierTrendPoint[]>;
   getReviews(): Promise<SupplierReview[]>;
   getCancellations(): Promise<SupplierCancellation[]>;
+  decideExtension(bookingId: string, decision: 'approved' | 'declined'): Promise<SupplierBooking>;
   createProperties(input: NewSupplierProperty[]): Promise<SupplierProperty[]>;
   updateProperty(id: string, patch: SupplierPropertyPatch): Promise<SupplierProperty>;
 }
@@ -270,6 +271,9 @@ function buildMockReviews(): SupplierReview[] {
   }));
 }
 
+let BOOKINGS: SupplierBooking[] | null = null;
+const bookingsStore = () => (BOOKINGS ??= buildMockBookings());
+
 export const mockSupplierApi: SupplierApi = {
   getProfile: () =>
     delay({
@@ -308,10 +312,24 @@ export const mockSupplierApi: SupplierApi = {
     });
   },
   getProperties: () => delay(PROPERTIES.map((p) => ({ ...p })), 500),
-  getBookings: () => delay(buildMockBookings(), 900),
+  getBookings: () => delay(bookingsStore().map((b) => ({ ...b })), 900),
   getTrend: (period) => delay(buildMockTrend(period), 700),
   getReviews: () => delay(buildMockReviews(), 650),
   getCancellations: () => delay(buildMockCancellations(), 750),
+  decideExtension: (bookingId, decision) => {
+    const b = bookingsStore().find((x) => x.id === bookingId);
+    if (!b) return Promise.reject(new Error('Booking not found'));
+    if (decision === 'approved') {
+      b.extensionStatus = 'approved';
+    } else {
+      b.checkOut = subDays(new Date(b.checkOut), b.extensionNights).toISOString();
+      b.paidAmount = Math.min(b.paidAmount, b.payout);
+      b.extensionNights = 0;
+      b.extensionPayout = 0;
+      b.extensionStatus = null;
+    }
+    return delay({ ...b }, 400);
+  },
   createProperties: (input) => {
     const images = [property1, property2, property3, property4, property5, property6, property7];
     const created = input.map((p, i) => ({
@@ -374,6 +392,14 @@ export function useCreateProperties() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: NewSupplierProperty[]) => supplierApi.createProperties(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supplier'] }),
+  });
+}
+
+export function useDecideExtension() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: 'approved' | 'declined' }) => supplierApi.decideExtension(id, decision),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['supplier'] }),
   });
 }
