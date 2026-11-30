@@ -919,7 +919,7 @@ export function LiveBookingsBoard({ currency, onOpen }: { currency: string; onOp
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Detail icon={Clock} label="Arrival window" value={`${format(new Date(b.checkIn), 'EEE d MMM')} · 15:00`} sub={`Out ${format(new Date(b.checkOut), 'd MMM')} · 11:00`} />
                     <Detail icon={Users} label="Nights & guests" value={`${nights} nights`} sub={`${b.guests} guest${b.guests > 1 ? 's' : ''}`} />
-                    <Detail icon={CircleDollarSign} label="Expected payout" value={formatMoney(b.payout, currency)} sub={`${formatMoney(b.payout / nights, currency)} / night`} />
+                    <Detail icon={CircleDollarSign} label="Expected payout" value={formatMoney(b.payout + b.extensionPayout, currency)} sub={`${formatMoney((b.payout + b.extensionPayout) / nights, currency)} / night`} />
                     <Detail icon={ShieldCheck} label="Payment" value={<Badge tone={paymentTone[b.paymentStatus]} className="capitalize">{b.paymentStatus}</Badge>} sub={b.reference} />
                   </div>
                   <p className="mt-3 rounded-md bg-blue-50 px-2.5 py-1.5 text-[11px] font-medium text-blue-800">{b.company ? `Direct billing via ${b.company}` : 'Pre-arrival check-in link sent'}</p>
