@@ -294,7 +294,7 @@ export function MyProperties() {
   };
 
   return (
-    <motion.section {...fadeUp(0.16)} className={cn(card, 'overflow-hidden')}>
+    <motion.section id="portfolio" {...fadeUp(0.16)} className={cn(card, 'scroll-mt-20 overflow-hidden')}>
       <SectionHeader
         icon={LayoutGrid}
         title="My Properties"
