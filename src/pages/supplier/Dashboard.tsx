@@ -3,14 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { addDays, differenceInCalendarDays, format, formatDistanceToNowStrict } from 'date-fns';
 import {
-  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  Bath,
   BadgeCheck,
-  BedDouble,
-  Building2,
-  CalendarClock,
   CalendarDays,
   CheckCircle2,
   Clock,
@@ -22,6 +17,8 @@ import {
   Wallet,
   CalendarX2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eye,
   Filter,
@@ -34,13 +31,10 @@ import {
   Search,
   Users,
 } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SupplierLayout } from '@/components/supplier/SupplierLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   DropdownMenu,
@@ -56,7 +50,6 @@ import heroImage from '@/assets/supplier/hero.jpg';
 import {
   TRACKER_FILTERS,
   formatMoney,
-  nightsBetween,
   useBookingTracker,
   useSupplierBookings,
   useSupplierProfile,
@@ -65,12 +58,22 @@ import {
   useSupplierStats,
   useSupplierTrend,
   type PaymentStatus,
-  type PropertyStatus,
   type SupplierBooking,
   type TrackerKey,
-  type TrendPeriod,
 } from '@/hooks/useSupplier';
 import { cn } from '@/lib/utils';
+import {
+  BookingAnalytics,
+  DashboardFiltersProvider,
+  ExtensionManagement,
+  FilterBar,
+  LiveBookingsBoard,
+  MyProperties,
+  RecentActivity,
+  SupplierOverview,
+  TopPerformance,
+} from '@/components/supplier/DashboardSections';
+import { useFilteredBookings } from '@/components/supplier/dashboardFilters';
 import { Badge, BookingSheet, CardHeader, Delta, LiveDot } from '@/components/supplier/shared';
 import {
   BRAND,
@@ -82,26 +85,8 @@ import {
   matchesQuery,
   matrixTiles,
   paymentTone,
-  periodLabels,
   stayStatus,
 } from '@/components/supplier/helpers';
-
-function PeriodSelect({ value, onChange }: { value: TrendPeriod; onChange: (p: TrendPeriod) => void }) {
-  return (
-    <Select value={value} onValueChange={(v) => onChange(v as TrendPeriod)}>
-      <SelectTrigger className="h-8 w-[136px] rounded-md border-zinc-200 text-xs shadow-none">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {(Object.keys(periodLabels) as TrendPeriod[]).map((p) => (
-          <SelectItem key={p} value={p} className="text-xs">
-            {periodLabels[p]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 
 function Sparkline({ values, color, id, className }: { values: number[]; color: string; id: string; className?: string }) {
   const max = Math.max(...values, 1);
@@ -120,15 +105,6 @@ function Sparkline({ values, color, id, className }: { values: number[]; color: 
     </svg>
   );
 }
-
-const tooltipStyle = {
-  backgroundColor: 'white',
-  border: '1px solid #e4e4e7',
-  borderRadius: 8,
-  boxShadow: '0 8px 24px -8px rgba(24,24,27,0.18)',
-  fontSize: 12,
-  padding: '8px 10px',
-};
 
 /* ---------------- Hero ---------------- */
 
@@ -263,144 +239,14 @@ function KpiCard({
 
 /* ---------------- Performance trend ---------------- */
 
-function PerformanceTrend() {
-  const [period, setPeriod] = useState<TrendPeriod>('6m');
-  const { data, isLoading } = useSupplierTrend(period);
-  const { data: profile } = useSupplierProfile();
-  const currency = profile?.currency ?? 'GBP';
-  const totals = useMemo(
-    () => (data ?? []).reduce((acc, p) => ({ bookings: acc.bookings + p.bookings, payout: acc.payout + p.payout }), { bookings: 0, payout: 0 }),
-    [data],
-  );
-
-  return (
-    <motion.section {...fadeUp(0.25)} className={cn(card, 'flex flex-col lg:col-span-8')}>
-      <CardHeader title="Performance trend" description="Booking count and supplier payout by check-in month" action={<PeriodSelect value={period} onChange={setPeriod} />} />
-      <div className="flex flex-wrap gap-8 px-5 pt-4">
-        <div>
-          <p className="flex items-center gap-1.5 text-xs text-zinc-500">
-            <span className="h-2 w-2 rounded-sm bg-emerald-600" /> Bookings
-          </p>
-          <p className="mt-1 text-xl font-semibold tabular-nums">{isLoading ? '—' : totals.bookings}</p>
-        </div>
-        <div>
-          <p className="flex items-center gap-1.5 text-xs text-zinc-500">
-            <span className="h-2 w-2 rounded-sm bg-blue-500" /> Supplier payout
-          </p>
-          <p className="mt-1 text-xl font-semibold tabular-nums">{isLoading ? '—' : formatMoney(totals.payout, currency)}</p>
-        </div>
-      </div>
-      <div className="h-[260px] px-2 pb-3 pt-2">
-        {isLoading ? (
-          <Skeleton className="m-3 h-[230px] rounded-lg" />
-        ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="trendBookings" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#059669" stopOpacity={0.18} />
-                  <stop offset="100%" stopColor="#059669" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="trendPayout" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.14} />
-                  <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid stroke="#f4f4f5" vertical={false} />
-              <XAxis dataKey="month" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} dy={6} />
-              <YAxis yAxisId="left" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
-              <YAxis yAxisId="right" orientation="right" stroke="#a1a1aa" fontSize={11} tickLine={false} axisLine={false} width={40} tickFormatter={(v: number) => `£${Math.round(v / 1000)}k`} />
-              <Tooltip contentStyle={tooltipStyle} cursor={{ stroke: '#d4d4d8', strokeDasharray: '3 3' }} formatter={(value: number, name: string) => (name === 'Supplier payout' ? formatMoney(value, currency) : value)} />
-              <Area yAxisId="left" type="monotone" dataKey="bookings" name="Bookings" stroke="#059669" strokeWidth={2} fill="url(#trendBookings)" activeDot={{ r: 4, strokeWidth: 0 }} />
-              <Area yAxisId="right" type="monotone" dataKey="payout" name="Supplier payout" stroke="#3b82f6" strokeWidth={2} fill="url(#trendPayout)" activeDot={{ r: 4, strokeWidth: 0 }} />
-            </AreaChart>
-          </ResponsiveContainer>
-        )}
-      </div>
-    </motion.section>
-  );
-}
-
-/* ---------------- Portfolio health ---------------- */
-
-function PortfolioHealth() {
-  const { data: stats, isLoading } = useSupplierStats();
-  const { data: properties } = useSupplierProperties();
-  const rate = stats?.occupancyRate ?? 0;
-  const r = 44;
-  const circ = 2 * Math.PI * r;
-  const active = (properties ?? []).filter((p) => p.status === 'active');
-  const ranked = [...active].sort((a, b) => b.occupancy - a.occupancy).slice(0, 4);
-
-  return (
-    <motion.section {...fadeUp(0.3)} className={cn(card, 'flex flex-col lg:col-span-4')}>
-      <CardHeader title="Portfolio health" description="Current occupancy and average stay across bookings" />
-      <div className="flex items-center gap-5 px-5 pt-5">
-        <div className="relative h-28 w-28 shrink-0">
-          <svg viewBox="0 0 100 100" className="h-28 w-28 -rotate-90">
-            <circle cx="50" cy="50" r={r} fill="none" stroke="#f4f4f5" strokeWidth="8" />
-            <motion.circle
-              cx="50"
-              cy="50"
-              r={r}
-              fill="none"
-              stroke="#059669"
-              strokeWidth="8"
-              strokeLinecap="round"
-              strokeDasharray={circ}
-              initial={{ strokeDashoffset: circ }}
-              animate={{ strokeDashoffset: circ * (1 - rate / 100) }}
-              transition={{ duration: 1.1, ease: 'easeOut' }}
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-2xl font-semibold tabular-nums">{isLoading ? '—' : `${rate}%`}</span>
-            <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">Occupancy</span>
-          </div>
-        </div>
-        <dl className="flex-1 space-y-3">
-          <div>
-            <dt className="text-xs text-zinc-500">Occupancy rate</dt>
-            <dd className="mt-0.5">
-              <Delta value={stats?.occupancyDelta ?? 0} /> <span className="text-xs text-zinc-400">vs last month</span>
-            </dd>
-          </div>
-          <div className="border-t border-zinc-100 pt-3">
-            <dt className="text-xs text-zinc-500">Average stay</dt>
-            <dd className="mt-0.5 flex items-baseline gap-2">
-              <span className="text-lg font-semibold tabular-nums">{isLoading ? '—' : stats?.avgStayNights}</span>
-              <span className="text-xs text-zinc-500">nights</span>
-              <Delta value={stats?.avgStayDelta ?? 0} />
-            </dd>
-          </div>
-        </dl>
-      </div>
-      <div className="mt-5 flex-1 space-y-3 border-t border-zinc-100 px-5 py-4">
-        <p className="text-xs font-medium text-zinc-500">Occupancy by property</p>
-        {ranked.length === 0
-          ? [...Array(4)].map((_, i) => <Skeleton key={i} className="h-5 w-full" />)
-          : ranked.map((p) => (
-              <div key={p.id}>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="truncate font-medium text-zinc-700">{p.name}</span>
-                  <span className="tabular-nums text-zinc-500">{p.occupancy}%</span>
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-100">
-                  <motion.div className="h-full rounded-full bg-emerald-600" initial={{ width: 0 }} animate={{ width: `${p.occupancy}%` }} transition={{ duration: 0.8, delay: 0.4 }} />
-                </div>
-              </div>
-            ))}
-      </div>
-    </motion.section>
-  );
-}
-
-/* ---------------- Booking dispatch matrix ---------------- */
 
 const matrixColumns = ['Booking', 'Guest', 'Property', 'Check-in', 'Check-out', 'Stay progress', 'Extension', 'Your payout', 'Settlement', ''];
 
+const MATRIX_PAGE = 8;
+
 function BookingMatrix() {
-  const { data: bookings, isLoading } = useSupplierBookings();
+  const { data: bookings, isLoading } = useFilteredBookings();
+  const [page, setPage] = useState(0);
   const { data: profile } = useSupplierProfile();
   const currency = profile?.currency ?? 'GBP';
   const { today, groups } = useBookingTracker(bookings);
@@ -415,6 +261,10 @@ function BookingMatrix() {
     () => groups[active].filter((b) => matchesQuery(b, query) && (payment === 'all' || b.paymentStatus === payment)),
     [groups, active, query, payment],
   );
+  const pages = Math.max(1, Math.ceil(rows.length / MATRIX_PAGE));
+  const current = Math.min(page, pages - 1);
+  const pageRows = rows.slice(current * MATRIX_PAGE, (current + 1) * MATRIX_PAGE);
+  useEffect(() => setPage(0), [active, query, payment, bookings]);
 
   // Per-bucket counts for each of the last 7 days, for the strip sparklines.
   const sparks = useMemo(() => {
@@ -443,8 +293,8 @@ function BookingMatrix() {
   return (
     <motion.section id="booking-tracker" {...fadeUp(0.35)} className={cn(card, 'scroll-mt-20 overflow-hidden')}>
       <CardHeader
-        title="Booking dispatch matrix"
-        description="Every stay, movement and payout across your portfolio"
+        title="Booking Dispatch Matrix"
+        description="Every stay, movement and payout in the selected period"
         badge={<LiveDot />}
         action={
           <Button asChild variant="outline" size="sm" className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
@@ -518,7 +368,7 @@ function BookingMatrix() {
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length} className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
-            <Download className="mr-1.5 h-3.5 w-3.5" /> Export
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         </div>
       </div>
@@ -558,7 +408,7 @@ function BookingMatrix() {
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((b, i) => {
+              pageRows.map((b, i) => {
                 const s = stayStatus(b, today);
                 return (
                   <motion.tr
@@ -569,14 +419,14 @@ function BookingMatrix() {
                     onClick={() => setSelected(b)}
                     className="cursor-pointer border-b border-zinc-100 text-[13px] text-zinc-700 transition-colors last:border-0 hover:bg-zinc-50"
                   >
-                    <TableCell className="pl-5 font-mono text-xs font-medium text-zinc-900">{b.reference}</TableCell>
+                    <TableCell className="whitespace-nowrap pl-5 font-mono text-xs font-medium text-zinc-900">{b.reference}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[10px] font-semibold text-zinc-600">{initialsOf(b.guestName)}</span>
                         <div className="leading-tight">
                           <p className="whitespace-nowrap font-medium text-zinc-900">{b.guestName}</p>
-                          <p className="text-[11px] text-zinc-500">
-                            {b.guests} guest{b.guests > 1 ? 's' : ''}
+                          <p className="whitespace-nowrap text-[11px] text-zinc-500">
+                            {b.company ? <span className="text-blue-700">{b.company}</span> : 'Leisure'} · {b.guests} guest{b.guests > 1 ? 's' : ''}
                           </p>
                         </div>
                       </div>
@@ -587,8 +437,14 @@ function BookingMatrix() {
                         {b.propertyCity} · {b.propertyPostcode}
                       </p>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap tabular-nums">{format(new Date(b.checkIn), 'd MMM yyyy')}</TableCell>
-                    <TableCell className="whitespace-nowrap tabular-nums">{format(new Date(b.checkOut), 'd MMM yyyy')}</TableCell>
+                    <TableCell className="whitespace-nowrap leading-tight tabular-nums">
+                      <p>{format(new Date(b.checkIn), 'd MMM yyyy')}</p>
+                      <p className="text-[11px] text-zinc-400">from 15:00</p>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap leading-tight tabular-nums">
+                      <p>{format(new Date(b.checkOut), 'd MMM yyyy')}</p>
+                      <p className="text-[11px] text-zinc-400">by 11:00</p>
+                    </TableCell>
                     <TableCell className="min-w-[170px]">
                       <div className="flex items-center justify-between gap-2">
                         <Badge tone={s.tone}>{s.label}</Badge>
@@ -634,165 +490,28 @@ function BookingMatrix() {
       {!isLoading && (
         <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-2.5 text-xs text-zinc-500">
           <span>
-            Showing <b className="font-medium text-zinc-900">{rows.length}</b> of {groups[active].length} in {matrixTiles.find((t) => t.key === active)?.label.toLowerCase()}
+            Showing <b className="font-medium text-zinc-900">{rows.length ? current * MATRIX_PAGE + 1 : 0}–{current * MATRIX_PAGE + pageRows.length}</b> of {rows.length} in {matrixTiles.find((t) => t.key === active)?.label.toLowerCase()} · payout{' '}
+            <b className="font-medium tabular-nums text-zinc-900">{formatMoney(rows.reduce((sum, b) => sum + b.payout + b.extensionPayout, 0), currency)}</b>
           </span>
-          <span className="tabular-nums">
-            Payout {formatMoney(rows.reduce((sum, b) => sum + b.payout + b.extensionPayout, 0), currency)}
-          </span>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" className="h-7 w-7 border-zinc-200" disabled={current === 0} onClick={() => setPage(current - 1)} aria-label="Previous page">
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            {Array.from({ length: pages }, (_, i) => (
+              <button key={i} onClick={() => setPage(i)} className={cn('h-7 min-w-7 rounded-md px-2 text-xs font-medium', i === current ? 'bg-[#0f3d2e] text-white' : 'text-zinc-600 hover:bg-zinc-100')}>
+                {i + 1}
+              </button>
+            ))}
+            <Button variant="outline" size="icon" className="h-7 w-7 border-zinc-200" disabled={current === pages - 1} onClick={() => setPage(current + 1)} aria-label="Next page">
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       )}
       <BookingSheet booking={selected} currency={currency} today={today} onClose={() => setSelected(null)} />
     </motion.section>
   );
 }
-
-/* ---------------- Property portfolio ---------------- */
-
-function PropertyPortfolio() {
-  const { data: properties, isLoading } = useSupplierProperties();
-  const [status, setStatus] = useState<'all' | PropertyStatus>('all');
-  const list = (properties ?? []).filter((p) => status === 'all' || p.status === status).slice(0, 6);
-
-  return (
-    <motion.section id="portfolio" {...fadeUp(0.4)} className={cn(card, 'scroll-mt-20 lg:col-span-8')}>
-      <CardHeader
-        title="Property portfolio"
-        description={properties ? `${properties.filter((p) => p.status === 'active').length} of ${properties.length} listings live` : 'Loading listings…'}
-        action={
-          <div className="flex rounded-md border border-zinc-200 p-0.5">
-            {(['all', 'active', 'inactive'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStatus(s)}
-                className={cn('rounded px-2.5 py-1 text-xs font-medium capitalize transition-colors', status === s ? 'bg-zinc-900 text-white' : 'text-zinc-500 hover:text-zinc-900')}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        }
-      />
-      <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
-        {isLoading
-          ? [...Array(6)].map((_, i) => <Skeleton key={i} className="h-64 rounded-lg" />)
-          : list.map((p, i) => (
-              <motion.article
-                key={p.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.05 * i }}
-                className="group overflow-hidden rounded-lg border border-zinc-200 bg-white transition-shadow hover:shadow-md"
-              >
-                <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
-                  <img src={p.image} alt={p.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-                  <div className="absolute left-2.5 top-2.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-white/95 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700 shadow-sm">
-                      <span className={cn('h-1.5 w-1.5 rounded-full', p.status === 'active' ? 'bg-emerald-500' : 'bg-zinc-400')} />
-                      {p.status === 'active' ? 'Live' : 'Paused'}
-                    </span>
-                  </div>
-                </div>
-                <div className="p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-zinc-900">{p.name}</h3>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-zinc-500">
-                        <MapPin className="h-3 w-3" /> {p.city} · {p.postcode}
-                      </p>
-                    </div>
-                    {p.status === 'active' && (
-                      <div className="text-right">
-                        <p className="text-sm font-semibold tabular-nums text-zinc-900">{p.occupancy}%</p>
-                        <p className="text-[10px] text-zinc-400">occupied</p>
-                      </div>
-                    )}
-                  </div>
-                  <div className="mt-2.5 flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1 font-medium text-zinc-900">
-                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {p.rating.toFixed(1)}
-                      <span className="font-normal text-zinc-400">({p.reviewCount})</span>
-                    </span>
-                    <span className="tabular-nums text-zinc-500">
-                      <span className="font-semibold text-zinc-900">{formatMoney(p.nightlyRate, 'GBP').replace('.00', '')}</span> / night
-                    </span>
-                  </div>
-                  <div className="mt-2.5 flex items-center gap-3 border-t border-zinc-100 pt-2.5 text-xs text-zinc-500">
-                    <span className="flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" /> {p.maxGuests}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <BedDouble className="h-3.5 w-3.5" /> {p.beds}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Bath className="h-3.5 w-3.5" /> {p.baths}
-                    </span>
-                    <Link to={`/supplier/properties?id=${p.id}`} className="ml-auto inline-flex items-center gap-0.5 font-medium text-zinc-900 hover:text-emerald-700">
-                      Manage <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </motion.article>
-            ))}
-      </div>
-    </motion.section>
-  );
-}
-
-/* ---------------- Reservation feed ---------------- */
-
-function ReservationFeed() {
-  const { data: bookings, isLoading } = useSupplierBookings();
-  const { data: profile } = useSupplierProfile();
-  const currency = profile?.currency ?? 'GBP';
-  const recent = [...(bookings ?? [])].sort((a, b) => b.bookedAt.localeCompare(a.bookedAt)).slice(0, 7);
-
-  return (
-    <motion.section {...fadeUp(0.45)} className={cn(card, 'flex flex-col lg:col-span-4')}>
-      <CardHeader
-        title="Recent reservations"
-        badge={<LiveDot />}
-        action={
-          <Link to="/supplier/bookings" className="text-xs font-medium text-zinc-500 hover:text-zinc-900">
-            View all
-          </Link>
-        }
-      />
-      <ol className="flex-1 divide-y divide-zinc-100">
-        {isLoading
-          ? [...Array(6)].map((_, i) => (
-              <li key={i} className="px-5 py-3">
-                <Skeleton className="h-9 w-full" />
-              </li>
-            ))
-          : recent.map((b) => (
-              <li key={b.id} className="flex items-start gap-3 px-5 py-3">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-600/10">
-                  {initialsOf(b.guestName)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] text-zinc-600">
-                    <span className="font-medium text-zinc-900">{b.guestName}</span> booked {b.propertyName}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
-                    <CalendarClock className="h-3 w-3" />
-                    {format(new Date(b.checkIn), 'd MMM')} – {format(new Date(b.checkOut), 'd MMM')}
-                    <span className="text-zinc-300">·</span>
-                    {formatDistanceToNowStrict(new Date(b.bookedAt), { addSuffix: true })}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[13px] font-medium tabular-nums text-zinc-900">{formatMoney(b.payout + b.extensionPayout, currency)}</p>
-                  <p className={cn('text-[11px] font-medium capitalize', b.status === 'confirmed' ? 'text-emerald-600' : 'text-amber-600')}>{b.status}</p>
-                </div>
-              </li>
-            ))}
-      </ol>
-    </motion.section>
-  );
-}
-
-/* ---------------- Today's schedule ---------------- */
 
 const countGuests = (list: SupplierBooking[]) => list.reduce((sum, b) => sum + b.guests, 0);
 
@@ -1186,6 +905,7 @@ export default function SupplierDashboard() {
   const { data: trend } = useSupplierTrend('12m');
   const { today, groups } = useBookingTracker(bookings);
   const currency = profile?.currency ?? 'GBP';
+  const [selected, setSelected] = useState<SupplierBooking | null>(null);
   const series = (key: 'bookings' | 'payout' | 'occupancy') => (trend ?? []).slice(-8).map((p) => p[key]);
   const thisMonth = trend?.[trend.length - 1];
   // Cumulative arrivals over the next 14 days, ending at the KPI value.
@@ -1198,6 +918,7 @@ export default function SupplierDashboard() {
 
   return (
     <SupplierLayout title="Dashboard">
+      <DashboardFiltersProvider>
       <div className="mx-auto max-w-[1480px] space-y-6">
         <Hero
           inHouse={countGuests(groups.inHouse)}
@@ -1213,17 +934,39 @@ export default function SupplierDashboard() {
           <KpiCard index={3} label="Occupancy rate" value={stats ? `${stats.occupancyRate}%` : undefined} delta={stats?.occupancyDelta ?? 0} hint="vs last month" series={series('occupancy')} color="#d97706" href="/supplier/properties" loading={statsLoading} />
         </div>
 
+        <FilterBar />
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="min-w-0 xl:col-span-8">
+            <MyProperties />
+          </div>
+          <div className="min-w-0 xl:col-span-4">
+            <BookingAnalytics currency={currency} />
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <TodaySchedule />
           <ActionCentre />
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <PerformanceTrend />
-          <PortfolioHealth />
+        <BookingMatrix />
+
+        <LiveBookingsBoard currency={currency} onOpen={setSelected} />
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <TopPerformance />
+          <ExtensionManagement />
         </div>
 
-        <BookingMatrix />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-8">
+            <RecentActivity currency={currency} />
+          </div>
+          <div className="min-w-0 lg:col-span-4">
+            <SupplierOverview />
+          </div>
+        </div>
 
         <AvailabilityCalendar />
 
@@ -1232,13 +975,10 @@ export default function SupplierDashboard() {
           <GuestReviews />
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <PropertyPortfolio />
-          <ReservationFeed />
-        </div>
-
         <DashboardFooter />
       </div>
+      <BookingSheet booking={selected} currency={currency} today={today} onClose={() => setSelected(null)} />
+      </DashboardFiltersProvider>
     </SupplierLayout>
   );
 }

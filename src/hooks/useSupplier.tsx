@@ -48,6 +48,10 @@ export interface SupplierProperty {
   reviewCount: number;
   nightlyRate: number;
   status: PropertyStatus;
+  /** Supplier-facing listing reference, e.g. REF-2187. */
+  ref: string;
+  /** Lifetime completed stays at this listing. */
+  completedBookings: number;
 }
 
 export interface SupplierReview {
@@ -78,6 +82,25 @@ export interface SupplierBooking {
   paidAmount: number;
   paymentStatus: PaymentStatus;
   status: BookingStatus;
+  /** Corporate client the stay is billed to, or null for leisure guests. */
+  company: string | null;
+  accessCode: string;
+  extensionStatus: 'approved' | 'pending' | null;
+}
+
+export interface SupplierCancellation {
+  id: string;
+  reference: string;
+  guestName: string;
+  company: string | null;
+  propertyName: string;
+  propertyRef: string;
+  checkIn: string;
+  checkOut: string;
+  value: number;
+  refund: number;
+  cancelledAt: string;
+  reason: string;
 }
 
 export interface SupplierStats {
@@ -110,6 +133,7 @@ export interface SupplierApi {
   getBookings(): Promise<SupplierBooking[]>;
   getTrend(period: TrendPeriod): Promise<SupplierTrendPoint[]>;
   getReviews(): Promise<SupplierReview[]>;
+  getCancellations(): Promise<SupplierCancellation[]>;
   createProperties(input: NewSupplierProperty[]): Promise<SupplierProperty[]>;
   updateProperty(id: string, patch: SupplierPropertyPatch): Promise<SupplierProperty>;
 }
@@ -128,16 +152,17 @@ const GUESTS = [
   'Grace Walker', 'Mia Thompson',
 ];
 const PROPERTIES: SupplierProperty[] = [
-  { id: 'p-1', rating: 4.9, reviewCount: 128, nightlyRate: 145, occupancy: 96, name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH', image: property1, maxGuests: 4, beds: 2, baths: 1, status: 'active' },
-  { id: 'p-2', rating: 4.8, reviewCount: 96, nightlyRate: 165, occupancy: 91, name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB', image: property2, maxGuests: 4, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-3', rating: 4.7, reviewCount: 74, nightlyRate: 185, occupancy: 88, name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE', image: property3, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-4', rating: 4.5, reviewCount: 22, nightlyRate: 95, occupancy: 0, name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX', image: property4, maxGuests: 2, beds: 1, baths: 1, status: 'inactive' },
-  { id: 'p-5', rating: 4.6, reviewCount: 58, nightlyRate: 120, occupancy: 84, name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN', image: property5, maxGuests: 4, beds: 2, baths: 2, status: 'active' },
-  { id: 'p-6', rating: 4.9, reviewCount: 41, nightlyRate: 210, occupancy: 93, name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN', image: property6, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
-  { id: 'p-7', rating: 4.4, reviewCount: 12, nightlyRate: 110, occupancy: 0, name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
+  { id: 'p-1', ref: 'REF-2185', completedBookings: 28, rating: 4.9, reviewCount: 128, nightlyRate: 145, occupancy: 96, name: 'Riverside Loft', city: 'London', postcode: 'SE1 9PH', image: property1, maxGuests: 4, beds: 2, baths: 1, status: 'active' },
+  { id: 'p-2', ref: 'REF-2187', completedBookings: 22, rating: 4.8, reviewCount: 96, nightlyRate: 165, occupancy: 91, name: 'Canary View Suites', city: 'London', postcode: 'E14 5AB', image: property2, maxGuests: 4, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-3', ref: 'REF-2188', completedBookings: 19, rating: 4.7, reviewCount: 74, nightlyRate: 185, occupancy: 88, name: 'Old Town Apartment', city: 'Edinburgh', postcode: 'EH1 1RE', image: property3, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-4', ref: 'REF-2195', completedBookings: 6, rating: 4.5, reviewCount: 22, nightlyRate: 95, occupancy: 0, name: 'Harbourside Studio', city: 'Bristol', postcode: 'BS1 5TX', image: property4, maxGuests: 2, beds: 1, baths: 1, status: 'inactive' },
+  { id: 'p-5', ref: 'REF-2201', completedBookings: 18, rating: 4.6, reviewCount: 58, nightlyRate: 120, occupancy: 84, name: 'Northern Quarter Flat', city: 'Manchester', postcode: 'M4 1HN', image: property5, maxGuests: 4, beds: 2, baths: 2, status: 'active' },
+  { id: 'p-6', ref: 'REF-2214', completedBookings: 14, rating: 4.9, reviewCount: 41, nightlyRate: 210, occupancy: 93, name: 'Castle Mews House', city: 'York', postcode: 'YO1 9RN', image: property6, maxGuests: 6, beds: 3, baths: 2, status: 'active' },
+  { id: 'p-7', ref: 'REF-2433', completedBookings: 3, rating: 4.4, reviewCount: 12, nightlyRate: 110, occupancy: 0, name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
 ];
 // Bookings and reviews reference the seeded listings only, so adding properties never reshuffles them.
 const SEED_PROPERTIES = [...PROPERTIES];
+const COMPANIES = ['Deloitte UK', null, 'McKinsey & Co', 'Amazon AWS', null, 'Barclays Global', 'Goldman Sachs', null, 'Siemens Energy', 'Lux Consult'];
 const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
 
 // [checkIn offset, originally booked nights, extension nights] relative to today
@@ -175,6 +200,41 @@ function buildMockBookings(): SupplierBooking[] {
       paidAmount: paymentStatus === 'paid' ? gross : paymentStatus === 'partial' ? Math.round(gross * 0.4) : 0,
       paymentStatus,
       status: offset > 15 && i % 2 === 0 ? 'pending' : 'confirmed',
+      company: COMPANIES[i % COMPANIES.length],
+      accessCode: `${4 + (i % 5)}KEY-${(7710 - i * 413).toString().padStart(4, '0')}`,
+      extensionStatus: ext ? (i === 1 ? 'pending' : 'approved') : null,
+    };
+  });
+}
+
+// [checkIn offset, nights, days before check-in it was cancelled, refund share]
+const CANCELLATION_PLAN: [number, number, number, number, string][] = [
+  [3, 4, 3, 1, 'Corporate travel rescheduled'],
+  [-3, 3, 0, 0.5, 'Flight disruption'],
+  [11, 6, 9, 1, 'Project postponed'],
+  [-12, 2, 1, 0, 'No-show'],
+];
+
+function buildMockCancellations(): SupplierCancellation[] {
+  const today = startOfDay(new Date());
+  return CANCELLATION_PLAN.map(([offset, nights, notice, share, reason], i) => {
+    const property = SEED_PROPERTIES[(i * 3 + 1) % SEED_PROPERTIES.length];
+    const checkIn = addDays(today, offset);
+    const value = nights * (property.nightlyRate + 100);
+    const guestName = ['Marcus Vance', 'Elena Rostova', 'Daniel Okafor', 'Hannah Price'][i];
+    return {
+      id: `cx-${i + 1}`,
+      reference: `GR-${24700 + i * 13}`,
+      guestName,
+      company: ['BP International', 'Siemens Energy', null, 'KPMG'][i],
+      propertyName: property.name,
+      propertyRef: property.ref,
+      checkIn: checkIn.toISOString(),
+      checkOut: addDays(checkIn, nights).toISOString(),
+      value,
+      refund: Math.round(value * share),
+      cancelledAt: subDays(checkIn, notice).toISOString(),
+      reason,
     };
   });
 }
@@ -251,6 +311,7 @@ export const mockSupplierApi: SupplierApi = {
   getBookings: () => delay(buildMockBookings(), 900),
   getTrend: (period) => delay(buildMockTrend(period), 700),
   getReviews: () => delay(buildMockReviews(), 650),
+  getCancellations: () => delay(buildMockCancellations(), 750),
   createProperties: (input) => {
     const images = [property1, property2, property3, property4, property5, property6, property7];
     const created = input.map((p, i) => ({
@@ -260,6 +321,8 @@ export const mockSupplierApi: SupplierApi = {
       occupancy: 0,
       rating: 0,
       reviewCount: 0,
+      ref: `REF-${2440 + PROPERTIES.length + i}`,
+      completedBookings: 0,
       status: p.status ?? 'inactive',
     }));
     PROPERTIES.push(...created);
@@ -301,6 +364,10 @@ export function useSupplierTrend(period: TrendPeriod) {
 
 export function useSupplierReviews() {
   return useQuery({ queryKey: ['supplier', 'reviews'], queryFn: () => supplierApi.getReviews() });
+}
+
+export function useSupplierCancellations() {
+  return useQuery({ queryKey: ['supplier', 'cancellations'], queryFn: () => supplierApi.getCancellations() });
 }
 
 export function useCreateProperties() {
