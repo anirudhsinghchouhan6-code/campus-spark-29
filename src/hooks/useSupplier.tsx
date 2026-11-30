@@ -100,6 +100,7 @@ export interface SupplierCancellation {
   value: number;
   refund: number;
   cancelledAt: string;
+  bookedAt: string;
   reason: string;
 }
 
@@ -235,6 +236,7 @@ function buildMockCancellations(): SupplierCancellation[] {
       value,
       refund: Math.round(value * share),
       cancelledAt: subDays(checkIn, notice).toISOString(),
+      bookedAt: subDays(checkIn, notice + 9 + i * 4).toISOString(),
       reason,
     };
   });

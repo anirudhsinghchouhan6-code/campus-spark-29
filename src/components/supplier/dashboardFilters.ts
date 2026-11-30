@@ -82,7 +82,7 @@ export function filterCancellations(list: SupplierCancellation[] | undefined, f:
       (f.property === 'all' || c.propertyName === f.property) &&
       (f.city === 'all' || cityOf(c.propertyName) === f.city) &&
       matchesClient(c.company, f.client) &&
-      inRange(f.dateField === 'bookedAt' ? c.cancelledAt : c[f.dateField], f),
+      inRange(c[f.dateField], f),
   );
 }
 
