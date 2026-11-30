@@ -887,7 +887,7 @@ export function LiveBookingsBoard({ currency, onOpen }: { currency: string; onOp
               const nights = nightsBetween(b.checkIn, b.checkOut);
               const left = differenceInCalendarDays(new Date(b.checkOut), today);
               const gross = b.payout + b.extensionPayout;
-              const outstanding = gross - b.paidAmount;
+              const outstanding = Math.max(0, gross - b.paidAmount);
               return (
                 <button key={b.id} onClick={() => onOpen(b)} className="block w-full rounded-xl border border-zinc-200 bg-white p-3.5 text-left transition hover:border-zinc-300 hover:shadow-md">
                   <div className="flex items-start justify-between gap-2">

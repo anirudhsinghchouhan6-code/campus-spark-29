@@ -325,7 +325,8 @@ export const mockSupplierApi: SupplierApi = {
       b.extensionStatus = 'approved';
     } else {
       b.checkOut = subDays(new Date(b.checkOut), b.extensionNights).toISOString();
-      b.paidAmount = Math.min(b.paidAmount, b.payout);
+      // Money already settled stays recorded; a stay now fully covered counts as paid.
+      if ((b.paymentStatus === 'pending' || b.paymentStatus === 'partial') && b.paidAmount >= b.payout) b.paymentStatus = 'paid';
       b.extensionNights = 0;
       b.extensionPayout = 0;
       b.extensionStatus = null;
