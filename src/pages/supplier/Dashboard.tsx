@@ -278,13 +278,13 @@ function BookingMatrix() {
   // Top-bar search lands here via ?q=: jump to the first bucket that has a match.
   useEffect(() => {
     setQuery(urlQuery);
-    if (!urlQuery || !bookings) return;
+    if (!urlQuery || isLoading) return;
     setPayment('all');
     const tab = matrixTiles.find((t) => groups[t.key].some((b) => matchesQuery(b, urlQuery)));
     if (tab) setActive(tab.key);
     document.getElementById('booking-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlQuery, bookings]);
+  }, [urlQuery, isLoading]);
 
   const exportCsv = () => downloadBookingsCsv(rows, `bookings-${active}-${format(today, 'yyyy-MM-dd')}.csv`);
 
