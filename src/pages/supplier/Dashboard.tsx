@@ -1,0 +1,984 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { addDays, differenceInCalendarDays, format, formatDistanceToNowStrict } from 'date-fns';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BadgeCheck,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Landmark,
+  Mail,
+  PauseCircle,
+  ShieldCheck,
+  Star,
+  Wallet,
+  CalendarX2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  Filter,
+  LogIn,
+  LogOut,
+  MapPin,
+  MessageSquare,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Users,
+} from 'lucide-react';
+import { SupplierLayout } from '@/components/supplier/SupplierLayout';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import heroImage from '@/assets/supplier/hero.jpg';
+import {
+  TRACKER_FILTERS,
+  formatMoney,
+  useBookingTracker,
+  useSupplierBookings,
+  useSupplierProfile,
+  useSupplierProperties,
+  useSupplierReviews,
+  useSupplierStats,
+  useSupplierTrend,
+  type PaymentStatus,
+  type SupplierBooking,
+  type TrackerKey,
+} from '@/hooks/useSupplier';
+import { cn } from '@/lib/utils';
+import {
+  BookingAnalytics,
+  DashboardFiltersProvider,
+  ExtensionManagement,
+  FilterBar,
+  LiveBookingsBoard,
+  MyProperties,
+  RecentActivity,
+  SupplierOverview,
+  TopPerformance,
+} from '@/components/supplier/DashboardSections';
+import { useFilteredBookings } from '@/components/supplier/dashboardFilters';
+import { Badge, BookingSheet, CardHeader, Delta, LiveDot } from '@/components/supplier/shared';
+import {
+  BRAND,
+  card,
+  downloadBookingsCsv,
+  fadeUp,
+  greeting,
+  initialsOf,
+  matchesQuery,
+  matrixTiles,
+  paymentTone,
+  stayStatus,
+} from '@/components/supplier/helpers';
+
+function Sparkline({ values, color, id, className }: { values: number[]; color: string; id: string; className?: string }) {
+  const max = Math.max(...values, 1);
+  const pts = values.map((v, i) => [(i / Math.max(values.length - 1, 1)) * 100, 30 - (v / max) * 26] as const);
+  const line = pts.map(([x, y]) => `${x},${y}`).join(' ');
+  return (
+    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className={cn('h-8 w-full', className)}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.18} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,32 ${line} 100,32`} fill={`url(#${id})`} />
+      <polyline points={line} fill="none" stroke={color} strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/* ---------------- Hero ---------------- */
+
+function Hero({ inHouse, arriving, leaving, monthPayout }: { inHouse: number; arriving: number; leaving: number; monthPayout?: string }) {
+  const { data: profile, isLoading } = useSupplierProfile();
+  const { data: properties } = useSupplierProperties();
+  const top = properties ? [...properties].sort((a, b) => b.occupancy - a.occupancy)[0] : undefined;
+  const now = new Date();
+  const metrics = [
+    { label: 'Guests in house', value: inHouse, icon: Users },
+    { label: 'Arriving today', value: arriving, icon: LogIn },
+    { label: 'Leaving today', value: leaving, icon: LogOut },
+    { label: 'Payout this month', value: monthPayout ?? '—', icon: ArrowUpRight },
+  ];
+
+  return (
+    <motion.section {...fadeUp(0)} className="grid overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)] lg:grid-cols-[1fr_380px]">
+      <div className="relative overflow-hidden p-6 text-white lg:p-8" style={{ backgroundColor: BRAND }}>
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '32px 32px' }}
+        />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
+        <div className="relative">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-100/80">
+            <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 font-medium text-emerald-50 ring-1 ring-inset ring-white/15">
+              <BadgeCheck className="h-3.5 w-3.5 text-emerald-300" /> Verified supplier partner
+            </span>
+            <span>{format(now, 'EEEE, d MMMM yyyy')}</span>
+          </div>
+          {isLoading ? (
+            <Skeleton className="mt-4 h-8 w-72 bg-white/15" />
+          ) : (
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight lg:text-[28px]">
+              {greeting(now)}, {profile?.companyName}
+            </h1>
+          )}
+          <p className="mt-1.5 max-w-lg text-sm text-emerald-50/70">
+            Your portfolio at a glance — occupancy, guest movement and payouts, synchronised in real time.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button asChild size="sm" className="h-9 rounded-md bg-white px-3.5 text-[13px] font-medium text-zinc-900 hover:bg-zinc-100">
+              <Link to="/supplier/properties?new=1">
+                <Plus className="mr-1.5 h-4 w-4" /> Add property
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost" className="h-9 rounded-md px-3.5 text-[13px] font-medium text-white ring-1 ring-inset ring-white/25 hover:bg-white/10 hover:text-white">
+              <Link to="/supplier/bookings">
+                View bookings <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+
+          <dl className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-white/10 ring-1 ring-white/10 md:grid-cols-4">
+            {metrics.map((m) => (
+              <div key={m.label} className="bg-[#0f3d2e]/90 px-4 py-3 backdrop-blur">
+                <dt className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-100/70">
+                  <m.icon className="h-3.5 w-3.5" /> {m.label}
+                </dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">{m.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+
+      <div className="relative hidden min-h-[260px] lg:block">
+        <img src={top?.image ?? heroImage} alt={top?.name ?? ''} className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 via-zinc-950/10 to-transparent" />
+        {top && (
+          <div className="absolute inset-x-4 bottom-4 rounded-lg bg-white/95 p-3 shadow-lg backdrop-blur">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">Top performer</p>
+              <Badge tone="green">{top.occupancy}% occupied</Badge>
+            </div>
+            <p className="mt-1 truncate text-sm font-semibold text-zinc-900">{top.name}</p>
+            <p className="flex items-center gap-1 text-xs text-zinc-500">
+              <MapPin className="h-3 w-3" /> {top.city}, {top.postcode}
+            </p>
+          </div>
+        )}
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- KPI cards ---------------- */
+
+function KpiCard({
+  label,
+  value,
+  delta,
+  deltaSuffix,
+  hint,
+  series,
+  color,
+  href,
+  index,
+  loading,
+}: {
+  label: string;
+  value?: string | number;
+  delta: number;
+  deltaSuffix?: string;
+  hint: string;
+  series: number[];
+  color: string;
+  href: string;
+  index: number;
+  loading: boolean;
+}) {
+  return (
+    <motion.div {...fadeUp(0.08 + index * 0.05)}>
+      <Link to={href} className={cn(card, 'group block p-4 transition-colors hover:border-zinc-300')}>
+        <div className="flex items-center justify-between">
+          <p className="text-[13px] font-medium text-zinc-500">{label}</p>
+          <ArrowUpRight className="h-4 w-4 text-zinc-300 transition-colors group-hover:text-zinc-500" />
+        </div>
+        <div className="mt-2 flex items-end justify-between gap-4">
+          <div>
+            {loading ? <Skeleton className="h-8 w-16" /> : <p className="text-[26px] font-semibold leading-none tracking-tight tabular-nums text-zinc-900">{value}</p>}
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
+              <Delta value={delta} suffix={deltaSuffix} /> {hint}
+            </p>
+          </div>
+          <Sparkline values={series} color={color} id={`kpi-${index}`} className="h-10 w-24" />
+        </div>
+      </Link>
+    </motion.div>
+  );
+}
+
+/* ---------------- Performance trend ---------------- */
+
+
+const matrixColumns = ['Booking', 'Guest', 'Property', 'Check-in', 'Check-out', 'Stay progress', 'Extension', 'Your payout', 'Settlement', ''];
+
+const MATRIX_PAGE = 8;
+
+function BookingMatrix() {
+  const { data: bookings, isLoading } = useFilteredBookings();
+  const [page, setPage] = useState(0);
+  const { data: profile } = useSupplierProfile();
+  const currency = profile?.currency ?? 'GBP';
+  const { today, groups } = useBookingTracker(bookings);
+  const [active, setActive] = useState<TrackerKey>('inHouse');
+  const [payment, setPayment] = useState<'all' | PaymentStatus>('all');
+  const [selected, setSelected] = useState<SupplierBooking | null>(null);
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(urlQuery);
+
+  const rows = useMemo(
+    () => groups[active].filter((b) => matchesQuery(b, query) && (payment === 'all' || b.paymentStatus === payment)),
+    [groups, active, query, payment],
+  );
+  const pages = Math.max(1, Math.ceil(rows.length / MATRIX_PAGE));
+  const current = Math.min(page, pages - 1);
+  const pageRows = rows.slice(current * MATRIX_PAGE, (current + 1) * MATRIX_PAGE);
+  useEffect(() => setPage(0), [active, query, payment, bookings]);
+
+  // Per-bucket counts for each of the last 7 days, for the strip sparklines.
+  const sparks = useMemo(() => {
+    const list = (bookings ?? []).filter((b) => b.status !== 'cancelled');
+    return Object.fromEntries(
+      matrixTiles.map((t) => [t.key, Array.from({ length: 7 }, (_, i) => list.filter((b) => TRACKER_FILTERS[t.key](b, addDays(today, i - 6))).length)]),
+    ) as Record<TrackerKey, number[]>;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookings]);
+
+  // Top-bar search lands here via ?q=: jump to the first bucket that has a match.
+  useEffect(() => {
+    setQuery(urlQuery);
+    if (!urlQuery || isLoading) return;
+    setPayment('all');
+    const tab = matrixTiles.find((t) => groups[t.key].some((b) => matchesQuery(b, urlQuery)));
+    if (tab) setActive(tab.key);
+    document.getElementById('booking-tracker')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQuery, isLoading]);
+
+  const exportCsv = () => downloadBookingsCsv(rows, `bookings-${active}-${format(today, 'yyyy-MM-dd')}.csv`);
+
+  const total = groups.all.length || 1;
+
+  return (
+    <motion.section id="booking-tracker" {...fadeUp(0.35)} className={cn(card, 'scroll-mt-20 overflow-hidden')}>
+      <CardHeader
+        title="Booking Dispatch Matrix"
+        description="Every stay, movement and payout in the selected period"
+        badge={<LiveDot />}
+        action={
+          <Button asChild variant="outline" size="sm" className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
+            <Link to="/supplier/bookings">
+              View all <ArrowRight className="ml-1 h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-2 border-b border-zinc-100 sm:grid-cols-4 xl:grid-cols-7">
+        {matrixTiles.map((tile) => {
+          const isActive = active === tile.key;
+          const count = groups[tile.key].length;
+          return (
+            <button
+              key={tile.key}
+              type="button"
+              onClick={() => setActive(tile.key)}
+              className={cn(
+                'group relative border-b border-r border-zinc-100 px-4 pb-3 pt-4 text-left transition-colors last:border-r-0 xl:border-b-0',
+                isActive ? 'bg-zinc-50' : 'hover:bg-zinc-50/60',
+              )}
+            >
+              {isActive && <motion.span layoutId="matrix-active" className="absolute inset-x-0 top-0 h-0.5" style={{ backgroundColor: tile.color }} />}
+              <p className={cn('flex items-center gap-1.5 text-xs font-medium', isActive ? 'text-zinc-900' : 'text-zinc-500')}>
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tile.color }} />
+                {tile.label}
+              </p>
+              <div className="mt-2 flex items-end justify-between gap-2">
+                <div>
+                  {isLoading ? <Skeleton className="h-7 w-8" /> : <p className="text-2xl font-semibold leading-none tabular-nums text-zinc-900">{count}</p>}
+                  <p className="mt-1.5 text-[11px] tabular-nums text-zinc-400">{tile.key === 'all' ? 'active stays' : `${Math.round((count / total) * 100)}% of stays`}</p>
+                </div>
+                {sparks[tile.key] && <Sparkline values={sparks[tile.key]} color={tile.color} id={`spark-${tile.key}`} className="h-7 w-14 opacity-80" />}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter by reference, guest, property…"
+            className="h-8 rounded-md border-zinc-200 pl-8 text-xs shadow-none placeholder:text-zinc-400 focus-visible:ring-1 focus-visible:ring-emerald-600/40 focus-visible:ring-offset-0"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className={cn('h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none', payment !== 'all' && 'border-emerald-300 bg-emerald-50 text-emerald-800')}>
+                <Filter className="mr-1.5 h-3.5 w-3.5" />
+                <span className="capitalize">{payment === 'all' ? 'Settlement' : payment}</span>
+                <ChevronDown className="ml-1 h-3.5 w-3.5 text-zinc-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuLabel className="text-xs">Settlement status</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuRadioGroup value={payment} onValueChange={(v) => setPayment(v as 'all' | PaymentStatus)}>
+                {(['all', 'paid', 'pending', 'partial', 'refunded'] as const).map((p) => (
+                  <DropdownMenuRadioItem key={p} value={p} className="text-xs capitalize">
+                    {p === 'all' ? 'All statuses' : p}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={!rows.length} className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+          </Button>
+        </div>
+      </div>
+
+      <div className="border-t border-zinc-100">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-zinc-100 bg-zinc-50/80 hover:bg-zinc-50/80">
+              {matrixColumns.map((h, i) => (
+                <TableHead key={i} className={cn('h-9 whitespace-nowrap text-[11px] font-medium text-zinc-500 first:pl-5 last:pr-5', (h === 'Your payout' || h === '') && 'text-right')}>
+                  {h}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              [...Array(5)].map((_, i) => (
+                <TableRow key={i} className="border-zinc-100 hover:bg-transparent">
+                  {matrixColumns.map((_, j) => (
+                    <TableCell key={j} className="first:pl-5 last:pr-5">
+                      <Skeleton className="h-4 w-full" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : rows.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={matrixColumns.length}>
+                  <div className="flex flex-col items-center justify-center py-14 text-center">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
+                      <CalendarX2 className="h-4 w-4 text-zinc-400" />
+                    </div>
+                    <p className="mt-3 text-sm font-medium text-zinc-900">No bookings found</p>
+                    <p className="mt-0.5 text-xs text-zinc-500">Try another segment, clear the search or reset the settlement filter.</p>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              pageRows.map((b, i) => {
+                const s = stayStatus(b, today);
+                return (
+                  <motion.tr
+                    key={b.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: i * 0.025 }}
+                    onClick={() => setSelected(b)}
+                    className="cursor-pointer border-b border-zinc-100 text-[13px] text-zinc-700 transition-colors last:border-0 hover:bg-zinc-50"
+                  >
+                    <TableCell className="whitespace-nowrap pl-5 font-mono text-xs font-medium text-zinc-900">{b.reference}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[10px] font-semibold text-zinc-600">{initialsOf(b.guestName)}</span>
+                        <div className="leading-tight">
+                          <p className="whitespace-nowrap font-medium text-zinc-900">{b.guestName}</p>
+                          <p className="whitespace-nowrap text-[11px] text-zinc-500">
+                            {b.company ? <span className="text-blue-700">{b.company}</span> : 'Leisure'} · {b.guests} guest{b.guests > 1 ? 's' : ''}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="leading-tight">
+                      <p className="whitespace-nowrap text-zinc-900">{b.propertyName}</p>
+                      <p className="whitespace-nowrap text-[11px] text-zinc-500">
+                        {b.propertyCity} · {b.propertyPostcode}
+                      </p>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap leading-tight tabular-nums">
+                      <p>{format(new Date(b.checkIn), 'd MMM yyyy')}</p>
+                      <p className="text-[11px] text-zinc-400">from 15:00</p>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap leading-tight tabular-nums">
+                      <p>{format(new Date(b.checkOut), 'd MMM yyyy')}</p>
+                      <p className="text-[11px] text-zinc-400">by 11:00</p>
+                    </TableCell>
+                    <TableCell className="min-w-[170px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge tone={s.tone}>{s.label}</Badge>
+                        <span className="text-[11px] tabular-nums text-zinc-500">
+                          {s.elapsed}/{s.nights}n
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-zinc-100">
+                        <div className={cn('h-full rounded-full', s.bar)} style={{ width: `${(s.elapsed / s.nights) * 100}%` }} />
+                      </div>
+                    </TableCell>
+                    <TableCell>{b.extensionNights > 0 ? <Badge tone="violet" dot={false}>+{b.extensionNights} nights</Badge> : <span className="text-zinc-300">—</span>}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right font-medium tabular-nums text-zinc-900">{formatMoney(b.payout + b.extensionPayout, currency)}</TableCell>
+                    <TableCell>
+                      <Badge tone={paymentTone[b.paymentStatus]} className="capitalize">{b.paymentStatus}</Badge>
+                    </TableCell>
+                    <TableCell className="pr-5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-zinc-400 hover:text-zinc-900" aria-label={`Actions for ${b.reference}`}>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setSelected(b)}>
+                            <Eye className="mr-2 h-4 w-4" /> View booking
+                          </DropdownMenuItem>
+                          <DropdownMenuItem asChild>
+                            <a href={`mailto:${b.guestEmail}?subject=${encodeURIComponent(`Your stay ${b.reference}`)}`}>
+                              <MessageSquare className="mr-2 h-4 w-4" /> Message guest
+                            </a>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </motion.tr>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      {!isLoading && (
+        <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-2.5 text-xs text-zinc-500">
+          <span>
+            Showing <b className="font-medium text-zinc-900">{rows.length ? current * MATRIX_PAGE + 1 : 0}–{current * MATRIX_PAGE + pageRows.length}</b> of {rows.length} in {matrixTiles.find((t) => t.key === active)?.label.toLowerCase()} · payout{' '}
+            <b className="font-medium tabular-nums text-zinc-900">{formatMoney(rows.reduce((sum, b) => sum + b.payout + b.extensionPayout, 0), currency)}</b>
+          </span>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" className="h-7 w-7 border-zinc-200" disabled={current === 0} onClick={() => setPage(current - 1)} aria-label="Previous page">
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            {Array.from({ length: pages }, (_, i) => (
+              <button key={i} onClick={() => setPage(i)} className={cn('h-7 min-w-7 rounded-md px-2 text-xs font-medium', i === current ? 'bg-[#0f3d2e] text-white' : 'text-zinc-600 hover:bg-zinc-100')}>
+                {i + 1}
+              </button>
+            ))}
+            <Button variant="outline" size="icon" className="h-7 w-7 border-zinc-200" disabled={current === pages - 1} onClick={() => setPage(current + 1)} aria-label="Next page">
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+      <BookingSheet booking={selected} currency={currency} today={today} onClose={() => setSelected(null)} />
+    </motion.section>
+  );
+}
+
+const countGuests = (list: SupplierBooking[]) => list.reduce((sum, b) => sum + b.guests, 0);
+
+function ScheduleList({ title, icon: Icon, time, list, tone, currency }: { title: string; icon: typeof LogIn; time: string; list: SupplierBooking[]; tone: 'amber' | 'violet'; currency: string }) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center justify-between px-5 pb-2 pt-4">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+          <span className={cn('flex h-6 w-6 items-center justify-center rounded-md', tone === 'amber' ? 'bg-orange-50 text-orange-600' : 'bg-violet-50 text-violet-600')}>
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+          {title}
+        </p>
+        <span className="text-xs tabular-nums text-zinc-400">{list.length} stays · {list.reduce((n, b) => n + b.guests, 0)} guests</span>
+      </div>
+      {list.length === 0 ? (
+        <p className="px-5 pb-5 pt-2 text-xs text-zinc-400">Nothing scheduled today.</p>
+      ) : (
+        <ul className="divide-y divide-zinc-100">
+          {list.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 px-5 py-3">
+              <div className="w-12 shrink-0 text-center">
+                <p className="text-sm font-semibold tabular-nums text-zinc-900">{time}</p>
+                <p className="text-[10px] uppercase text-zinc-400">{tone === 'amber' ? 'from' : 'by'}</p>
+              </div>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-600">{initialsOf(b.guestName)}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium text-zinc-900">{b.guestName}</p>
+                <p className="truncate text-xs text-zinc-500">
+                  {b.propertyName} · {b.guests} {b.guests === 1 ? 'guest' : 'guests'} · {b.reference}
+                </p>
+              </div>
+              <div className="hidden text-right sm:block">
+                <p className="text-[13px] font-medium tabular-nums text-zinc-900">{formatMoney(b.payout + b.extensionPayout, currency)}</p>
+                <Badge tone={paymentTone[b.paymentStatus]} className="mt-0.5 capitalize">{b.paymentStatus}</Badge>
+              </div>
+              <Button asChild variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-zinc-400 hover:text-zinc-900">
+                <a href={`mailto:${b.guestEmail}?subject=${encodeURIComponent(`Your stay ${b.reference}`)}`} aria-label={`Email ${b.guestName}`}>
+                  <Mail className="h-4 w-4" />
+                </a>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function TodaySchedule() {
+  const { data: bookings, isLoading } = useSupplierBookings();
+  const { data: profile } = useSupplierProfile();
+  const { today, groups } = useBookingTracker(bookings);
+  const currency = profile?.currency ?? 'GBP';
+  return (
+    <motion.section {...fadeUp(0.2)} className={cn(card, 'flex flex-col lg:col-span-8')}>
+      <CardHeader
+        title="Today's schedule"
+        description={`Arrivals and departures for ${format(today, 'EEEE d MMMM')}`}
+        badge={<LiveDot />}
+        action={
+          <Button asChild variant="outline" size="sm" className="h-8 rounded-md border-zinc-200 text-xs font-medium shadow-none">
+            <a href="#booking-tracker">
+              Open dispatch <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </a>
+          </Button>
+        }
+      />
+      {isLoading ? (
+        <div className="space-y-3 p-5">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+        </div>
+      ) : (
+        <div className="grid divide-y divide-zinc-100 md:grid-cols-2 md:divide-x md:divide-y-0">
+          <ScheduleList title="Arrivals" icon={LogIn} time="15:00" list={groups.arriving} tone="amber" currency={currency} />
+          <ScheduleList title="Departures" icon={LogOut} time="11:00" list={groups.leaving} tone="violet" currency={currency} />
+        </div>
+      )}
+      <dl className="mt-auto grid grid-cols-3 divide-x divide-zinc-100 border-t border-zinc-100 bg-zinc-50/60">
+        {[
+          { label: 'Guests in house', value: countGuests(groups.inHouse) },
+          { label: 'Checking out ≤ 7 days', value: groups.ending7.length },
+          { label: 'Arriving next 14 days', value: groups.upcoming.filter((b) => differenceInCalendarDays(new Date(b.checkIn), today) <= 14).length },
+        ].map((m) => (
+          <div key={m.label} className="px-5 py-3">
+            <dt className="text-[11px] text-zinc-500">{m.label}</dt>
+            <dd className="mt-0.5 text-base font-semibold tabular-nums text-zinc-900">{isLoading ? '—' : m.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </motion.section>
+  );
+}
+
+/* ---------------- Action centre ---------------- */
+
+function ActionCentre() {
+  const { data: bookings } = useSupplierBookings();
+  const { data: properties } = useSupplierProperties();
+  const { data: profile } = useSupplierProfile();
+  const currency = profile?.currency ?? 'GBP';
+  const list = bookings ?? [];
+  const pendingConfirm = list.filter((b) => b.status === 'pending');
+  const unsettled = list.filter((b) => b.paymentStatus === 'pending' || b.paymentStatus === 'partial');
+  const paused = (properties ?? []).filter((p) => p.status === 'inactive');
+  const extended = list.filter((b) => b.extensionNights > 0);
+  const items = [
+    { icon: Clock, tone: 'bg-amber-50 text-amber-600', title: 'Bookings awaiting confirmation', detail: pendingConfirm.map((b) => b.reference).join(', ') || 'All confirmed', count: pendingConfirm.length, href: '#booking-tracker' },
+    { icon: Wallet, tone: 'bg-blue-50 text-blue-600', title: 'Settlements outstanding', detail: formatMoney(unsettled.reduce((n, b) => n + b.payout + b.extensionPayout - b.paidAmount, 0), currency) + ' to be paid out', count: unsettled.length, href: '#payouts' },
+    { icon: PauseCircle, tone: 'bg-zinc-100 text-zinc-600', title: 'Paused listings', detail: paused.map((p) => p.name).join(', ') || 'All listings live', count: paused.length, href: '#portfolio' },
+    { icon: CalendarDays, tone: 'bg-emerald-50 text-emerald-600', title: 'Stay extensions this period', detail: `${extended.reduce((n, b) => n + b.extensionNights, 0)} extra nights booked`, count: extended.length, href: '#booking-tracker' },
+  ];
+  const open = items.filter((i) => i.count > 0 && i.icon !== CalendarDays).length;
+  return (
+    <motion.section {...fadeUp(0.25)} className={cn(card, 'flex flex-col lg:col-span-4')}>
+      <CardHeader title="Action centre" description={open ? `${open} areas need your attention` : 'You are all caught up'} badge={open ? <Badge tone="amber">{open} open</Badge> : <Badge tone="green">Clear</Badge>} />
+      <ul className="flex-1 divide-y divide-zinc-100">
+        {items.map((i) => (
+          <li key={i.title}>
+            <a href={i.href} className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-zinc-50">
+              <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', i.tone)}>
+                <i.icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium text-zinc-900">{i.title}</p>
+                <p className="truncate text-xs text-zinc-500">{i.detail}</p>
+              </div>
+              <span className="min-w-[24px] rounded-md bg-zinc-100 px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-zinc-700">{i.count}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center gap-2 border-t border-zinc-100 px-5 py-3 text-xs text-zinc-500">
+        <ShieldCheck className="h-4 w-4 text-emerald-600" />
+        Compliance documents verified · {profile?.responseRate ?? '—'}% response rate
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Availability calendar ---------------- */
+
+const CALENDAR_DAYS = 14;
+
+function AvailabilityCalendar() {
+  const { data: bookings, isLoading } = useSupplierBookings();
+  const { data: properties } = useSupplierProperties();
+  const { today } = useBookingTracker(bookings);
+  const days = Array.from({ length: CALENDAR_DAYS }, (_, i) => addDays(today, i));
+  const live = (bookings ?? []).filter((b) => b.status !== 'cancelled');
+  // When stays overlap, show the most recent check-in so new arrivals stay visible.
+  const cellFor = (property: string, day: Date) =>
+    live
+      .filter((b) => b.propertyName === property && new Date(b.checkIn) <= day && new Date(b.checkOut) > day)
+      .sort((a, b) => b.checkIn.localeCompare(a.checkIn))[0];
+  const booked = (properties ?? []).filter((p) => p.status === 'active').reduce((n, p) => n + days.filter((d) => cellFor(p.name, d)).length, 0);
+  const capacity = (properties ?? []).filter((p) => p.status === 'active').length * CALENDAR_DAYS || 1;
+
+  return (
+    <motion.section {...fadeUp(0.4)} className={cn(card, 'overflow-hidden')}>
+      <CardHeader
+        title="Availability calendar"
+        description={`Next ${CALENDAR_DAYS} nights across your portfolio · ${Math.round((booked / capacity) * 100)}% booked`}
+        action={
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500">
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-600" /> Booked</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-200" /> Pending</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-zinc-200 bg-white" /> Available</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-zinc-200" /> Paused</span>
+          </div>
+        }
+      />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-xs">
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-10 w-52 border-b border-zinc-100 bg-white px-5 py-2.5 text-left font-medium text-zinc-500">Property</th>
+              {days.map((d, i) => (
+                <th key={i} className={cn('border-b border-zinc-100 px-0.5 py-2 text-center font-medium', i === 0 ? 'text-emerald-700' : 'text-zinc-500')}>
+                  <span className="block text-[10px] uppercase">{format(d, 'EEE')}</span>
+                  <span className={cn('mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums', i === 0 && 'bg-emerald-600 text-white')}>{format(d, 'd')}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading || !properties
+              ? [...Array(5)].map((_, r) => (
+                  <tr key={r}>
+                    <td colSpan={CALENDAR_DAYS + 1} className="px-5 py-2">
+                      <Skeleton className="h-6 w-full" />
+                    </td>
+                  </tr>
+                ))
+              : properties.map((p) => (
+                  <tr key={p.id}>
+                    <td className="sticky left-0 z-10 border-b border-zinc-100 bg-white px-5 py-2">
+                      <div className="flex items-center gap-2.5">
+                        <img src={p.image} alt="" className="h-7 w-9 rounded object-cover" />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium text-zinc-900">{p.name}</p>
+                          <p className="text-[11px] text-zinc-400">{formatMoney(p.nightlyRate, 'GBP').replace('.00', '')}/night</p>
+                        </div>
+                      </div>
+                    </td>
+                    {days.map((d, i) => {
+                      const b = cellFor(p.name, d);
+                      const starts = b && differenceInCalendarDays(new Date(b.checkIn), d) === 0;
+                      return (
+                        <td key={i} className="border-b border-zinc-100 px-0.5 py-2">
+                          <div
+                            title={b ? `${b.guestName} · ${b.reference}` : p.status === 'active' ? 'Available' : 'Listing paused'}
+                            className={cn(
+                              'h-7 rounded',
+                              b
+                                ? b.status === 'pending' ? 'bg-emerald-200' : 'bg-emerald-600'
+                                : p.status !== 'active'
+                                  ? 'bg-zinc-100 bg-[repeating-linear-gradient(135deg,transparent,transparent_4px,rgba(161,161,170,0.25)_4px,rgba(161,161,170,0.25)_6px)]'
+                                  : 'border border-dashed border-zinc-200 bg-white',
+                              starts && 'ring-2 ring-inset ring-emerald-900/30',
+                            )}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+          </tbody>
+        </table>
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Payouts ---------------- */
+
+function Payouts() {
+  const { data: bookings, isLoading } = useSupplierBookings();
+  const { data: profile } = useSupplierProfile();
+  const currency = profile?.currency ?? 'GBP';
+  const list = (bookings ?? []).filter((b) => b.status !== 'cancelled');
+  const gross = (b: SupplierBooking) => b.payout + b.extensionPayout;
+  const sum = (f: (b: SupplierBooking) => number) => list.reduce((n, b) => n + f(b), 0);
+  const settled = sum((b) => (b.paymentStatus === 'refunded' ? 0 : b.paidAmount));
+  const awaiting = sum((b) => (b.paymentStatus === 'pending' || b.paymentStatus === 'partial' ? gross(b) - b.paidAmount : 0));
+  const refunded = sum((b) => (b.paymentStatus === 'refunded' ? gross(b) : 0));
+  const total = settled + awaiting + refunded || 1;
+  const now = new Date();
+  const nextPayout = addDays(now, ((5 - now.getDay() + 7) % 7) || 7);
+  const recent = list
+    .filter((b) => b.paymentStatus === 'paid')
+    .sort((a, b) => b.checkIn.localeCompare(a.checkIn))
+    .slice(0, 4);
+  const segments = [
+    { label: 'Settled', value: settled, color: 'bg-emerald-600' },
+    { label: 'Awaiting', value: awaiting, color: 'bg-amber-400' },
+    { label: 'Refunded', value: refunded, color: 'bg-red-400' },
+  ];
+
+  return (
+    <motion.section id="payouts" {...fadeUp(0.45)} className={cn(card, 'scroll-mt-20 flex flex-col lg:col-span-5')}>
+      <CardHeader title="Payouts & settlements" description="Settlement status across active bookings" />
+      <div className="p-5">
+        <div className="rounded-lg border border-zinc-200 bg-zinc-50/60 p-4">
+          <p className="text-xs font-medium text-zinc-500">Next payout · {format(nextPayout, 'EEE d MMM')}</p>
+          {isLoading ? <Skeleton className="mt-2 h-8 w-32" /> : <p className="mt-1 text-[26px] font-semibold tracking-tight tabular-nums text-zinc-900">{formatMoney(awaiting, currency)}</p>}
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500">
+            <Landmark className="h-3.5 w-3.5" /> {profile?.payoutAccount ?? '—'}
+          </p>
+        </div>
+        <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-zinc-100">
+          {segments.map((s) => (
+            <motion.div key={s.label} className={s.color} initial={{ width: 0 }} animate={{ width: `${(s.value / total) * 100}%` }} transition={{ duration: 0.8 }} />
+          ))}
+        </div>
+        <dl className="mt-3 grid grid-cols-3 gap-2">
+          {segments.map((s) => (
+            <div key={s.label}>
+              <dt className="flex items-center gap-1.5 text-[11px] text-zinc-500"><span className={cn('h-2 w-2 rounded-full', s.color)} /> {s.label}</dt>
+              <dd className="mt-0.5 text-[13px] font-semibold tabular-nums text-zinc-900">{formatMoney(s.value, currency)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="border-t border-zinc-100">
+        <p className="px-5 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Recently settled</p>
+        <ul className="divide-y divide-zinc-100">
+          {recent.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 px-5 py-2.5">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] text-zinc-900">{b.reference} · {b.guestName}</p>
+                <p className="truncate text-[11px] text-zinc-500">{b.propertyName}</p>
+              </div>
+              <p className="text-[13px] font-medium tabular-nums text-zinc-900">{formatMoney(b.payout + b.extensionPayout, currency)}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Guest reviews ---------------- */
+
+function Stars({ value, className }: { value: number; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-0.5', className)}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star key={i} className={cn('h-3.5 w-3.5', i <= Math.round(value) ? 'fill-amber-400 text-amber-400' : 'fill-zinc-200 text-zinc-200')} />
+      ))}
+    </span>
+  );
+}
+
+function GuestReviews() {
+  const { data: reviews, isLoading } = useSupplierReviews();
+  const { data: properties } = useSupplierProperties();
+  const { data: stats } = useSupplierStats();
+  const count = (properties ?? []).reduce((n, p) => n + p.reviewCount, 0);
+  const avg = count ? (properties ?? []).reduce((n, p) => n + p.rating * p.reviewCount, 0) / count : 0;
+
+  return (
+    <motion.section {...fadeUp(0.5)} className={cn(card, 'flex flex-col lg:col-span-7')}>
+      <CardHeader title="Guest reviews" description="What guests are saying about your stays" />
+      <div className="grid flex-1 gap-0 md:grid-cols-[220px_1fr]">
+        <div className="border-b border-zinc-100 p-5 md:border-b-0 md:border-r">
+          <p className="text-4xl font-semibold tracking-tight tabular-nums text-zinc-900">{avg ? avg.toFixed(2) : '—'}</p>
+          <Stars value={avg} className="mt-2" />
+          <p className="mt-1 text-xs text-zinc-500">{count} verified reviews</p>
+          <div className="mt-4 space-y-1.5">
+            {(stats?.ratingBreakdown ?? [0, 0, 0, 0, 0]).map((pct, i) => (
+              <div key={i} className="flex items-center gap-2 text-[11px] text-zinc-500">
+                <span className="w-3 tabular-nums">{5 - i}</span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
+                  <motion.div className="h-full rounded-full bg-amber-400" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, delay: i * 0.05 }} />
+                </div>
+                <span className="w-8 text-right tabular-nums">{pct}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <ul className="divide-y divide-zinc-100">
+          {isLoading
+            ? [...Array(3)].map((_, i) => (
+                <li key={i} className="p-5">
+                  <Skeleton className="h-12 w-full" />
+                </li>
+              ))
+            : (reviews ?? []).slice(0, 4).map((r) => (
+                <li key={r.id} className="px-5 py-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[10px] font-semibold text-zinc-600">{initialsOf(r.guestName)}</span>
+                      <p className="truncate text-[13px] font-medium text-zinc-900">
+                        {r.guestName} <span className="font-normal text-zinc-400">· {r.propertyName}</span>
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-[11px] text-zinc-400">{formatDistanceToNowStrict(new Date(r.createdAt), { addSuffix: true })}</span>
+                  </div>
+                  <Stars value={r.rating} className="mt-1.5" />
+                  <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">“{r.comment}”</p>
+                </li>
+              ))}
+        </ul>
+      </div>
+    </motion.section>
+  );
+}
+
+/* ---------------- Footer ---------------- */
+
+function DashboardFooter() {
+  return (
+    <footer className="flex flex-col gap-3 border-t border-zinc-200 pt-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+      <p>© {new Date().getFullYear()} Grhum Limited · Supplier Partner Portal</p>
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> All systems operational</span>
+        <a href="mailto:partners@grhum.com" className="hover:text-zinc-900">Partner support</a>
+      </div>
+    </footer>
+  );
+}
+
+/* ---------------- Page ---------------- */
+
+export default function SupplierDashboard() {
+  const { data: stats, isLoading: statsLoading } = useSupplierStats();
+  const { data: profile } = useSupplierProfile();
+  const { data: bookings } = useSupplierBookings();
+  const { data: trend } = useSupplierTrend('12m');
+  const { today, groups } = useBookingTracker(bookings);
+  const currency = profile?.currency ?? 'GBP';
+  const [selected, setSelected] = useState<SupplierBooking | null>(null);
+  const series = (key: 'bookings' | 'payout' | 'occupancy') => (trend ?? []).slice(-8).map((p) => p[key]);
+  const thisMonth = trend?.[trend.length - 1];
+  // Cumulative arrivals over the next 14 days, ending at the KPI value.
+  const upcomingByDay = Array.from({ length: 14 }, (_, i) =>
+    (bookings ?? []).filter((b) => {
+      const d = differenceInCalendarDays(new Date(b.checkIn), today);
+      return b.status !== 'cancelled' && d > 0 && d <= i + 1;
+    }).length,
+  );
+
+  return (
+    <SupplierLayout title="Dashboard">
+      <DashboardFiltersProvider>
+      <div className="mx-auto max-w-[1480px] space-y-6">
+        <Hero
+          inHouse={countGuests(groups.inHouse)}
+          arriving={countGuests(groups.arriving)}
+          leaving={countGuests(groups.leaving)}
+          monthPayout={thisMonth ? formatMoney(thisMonth.payout, currency) : undefined}
+        />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard index={0} label="Total properties" value={stats?.totalProperties} delta={stats?.newPropertiesThisMonth ?? 0} deltaSuffix="" hint="new this month" series={[4, 4, 5, 5, 5, 6, 6, stats?.totalProperties ?? 7]} color="#18181b" href="/supplier/properties" loading={statsLoading} />
+          <KpiCard index={1} label="Upcoming · next 14 days" value={stats?.upcomingBookings14d} delta={stats?.upcomingDelta ?? 0} hint="vs prior period" series={upcomingByDay} color="#2563eb" href="/supplier/bookings" loading={statsLoading} />
+          <KpiCard index={2} label="Total bookings" value={stats?.totalBookings} delta={stats?.totalBookingsDelta ?? 0} hint="vs last month" series={series('bookings')} color="#059669" href="/supplier/bookings" loading={statsLoading} />
+          <KpiCard index={3} label="Occupancy rate" value={stats ? `${stats.occupancyRate}%` : undefined} delta={stats?.occupancyDelta ?? 0} hint="vs last month" series={series('occupancy')} color="#d97706" href="/supplier/properties" loading={statsLoading} />
+        </div>
+
+        <FilterBar />
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="min-w-0 xl:col-span-8">
+            <MyProperties />
+          </div>
+          <div className="min-w-0 xl:col-span-4">
+            <BookingAnalytics currency={currency} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <TodaySchedule />
+          <ActionCentre />
+        </div>
+
+        <BookingMatrix />
+
+        <LiveBookingsBoard currency={currency} onOpen={setSelected} />
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <TopPerformance />
+          <ExtensionManagement />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-8">
+            <RecentActivity currency={currency} />
+          </div>
+          <div className="min-w-0 lg:col-span-4">
+            <SupplierOverview />
+          </div>
+        </div>
+
+        <AvailabilityCalendar />
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <Payouts />
+          <GuestReviews />
+        </div>
+
+        <DashboardFooter />
+      </div>
+      <BookingSheet booking={selected} currency={currency} today={today} onClose={() => setSelected(null)} />
+      </DashboardFiltersProvider>
+    </SupplierLayout>
+  );
+}

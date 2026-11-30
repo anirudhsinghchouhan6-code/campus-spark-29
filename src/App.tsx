@@ -20,6 +20,10 @@ import AdminSettings from "./pages/admin/Settings";
 import AdminCheckIn from "./pages/admin/CheckIn";
 import AdminCoupons from "./pages/admin/Coupons";
 import AdminQuestions from "./pages/admin/Questions";
+import SupplierDashboard from "./pages/supplier/Dashboard";
+import SupplierProperties from "./pages/supplier/Properties";
+import SupplierBulkUpload from "./pages/supplier/BulkUpload";
+import SupplierBookings from "./pages/supplier/Bookings";
 
 const queryClient = new QueryClient();
 
@@ -47,6 +51,11 @@ const App = () => (
             <Route path="/admin/coupons" element={<AdminCoupons />} />
             <Route path="/admin/questions" element={<AdminQuestions />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
+            {/* Supplier Routes */}
+            <Route path="/supplier" element={<SupplierDashboard />} />
+            <Route path="/supplier/properties" element={<SupplierProperties />} />
+            <Route path="/supplier/bulk-upload" element={<SupplierBulkUpload />} />
+            <Route path="/supplier/bookings" element={<SupplierBookings />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
