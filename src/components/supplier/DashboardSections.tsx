@@ -884,7 +884,8 @@ export function LiveBookingsBoard({ currency, onOpen }: { currency: string; onOp
             {current.map((b) => {
               const nights = nightsBetween(b.checkIn, b.checkOut);
               const left = differenceInCalendarDays(new Date(b.checkOut), today);
-              const outstanding = b.payout - b.paidAmount;
+              const gross = b.payout + b.extensionPayout;
+              const outstanding = gross - b.paidAmount;
               return (
                 <button key={b.id} onClick={() => onOpen(b)} className="block w-full rounded-xl border border-zinc-200 bg-white p-3.5 text-left transition hover:border-zinc-300 hover:shadow-md">
                   <div className="flex items-start justify-between gap-2">
@@ -894,7 +895,7 @@ export function LiveBookingsBoard({ currency, onOpen }: { currency: string; onOp
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Detail icon={CalendarDays} label="Stay duration" value={`${format(new Date(b.checkIn), 'd MMM')} – ${format(new Date(b.checkOut), 'd MMM')}`} sub={`${nights} nights · ${left} left`} />
                     <Detail icon={KeyRound} label="Keyless access" value={<span className="font-mono">{b.accessCode}</span>} sub="Smart lock active" />
-                    <Detail icon={CircleDollarSign} label="Net payout" value={formatMoney(b.payout, currency)} sub={`${formatMoney(b.payout / nights, currency)} / night`} />
+                    <Detail icon={CircleDollarSign} label="Net payout" value={formatMoney(gross, currency)} sub={`${formatMoney(gross / nights, currency)} / night`} />
                     <Detail icon={ShieldCheck} label="Settlement" value={<Badge tone={paymentTone[b.paymentStatus]} className="capitalize">{b.paymentStatus}</Badge>} sub={outstanding > 0 ? `${formatMoney(outstanding, currency)} due` : 'Fully settled'} />
                   </div>
                   <p className={cn('mt-3 rounded-md px-2.5 py-1.5 text-[11px] font-medium', b.extensionStatus === 'pending' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800')}>
