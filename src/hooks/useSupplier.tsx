@@ -161,7 +161,7 @@ const PROPERTIES: SupplierProperty[] = [
   { id: 'p-7', ref: 'REF-2433', completedBookings: 3, rating: 4.4, reviewCount: 12, nightlyRate: 110, occupancy: 0, name: 'Baltic Triangle Loft', city: 'Liverpool', postcode: 'L1 0AH', image: property7, maxGuests: 3, beds: 2, baths: 1, status: 'inactive' },
 ];
 // Bookings and reviews reference the seeded listings only, so adding properties never reshuffles them.
-const SEED_PROPERTIES = [...PROPERTIES];
+const SEED_PROPERTIES = PROPERTIES.map((p) => ({ ...p }));
 const COMPANIES = ['Deloitte UK', null, 'McKinsey & Co', 'Amazon AWS', null, 'Barclays Global', 'Goldman Sachs', null, 'Siemens Energy', 'Lux Consult'];
 const PAYMENTS: PaymentStatus[] = ['paid', 'paid', 'pending', 'partial', 'paid', 'refunded'];
 
