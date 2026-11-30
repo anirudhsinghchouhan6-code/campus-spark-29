@@ -495,22 +495,24 @@ export function BookingAnalytics({ currency }: { currency: string }) {
 /* ------------------------------------------------------------------ */
 
 export function TopPerformance() {
+  const { filters } = useDashboardFilters();
   const { data: properties, isLoading } = useSupplierProperties();
   const { bookings } = useFilteredData();
 
   const rows = (properties ?? [])
+    .filter((p) => (filters.property === 'all' || p.name === filters.property) && (filters.city === 'all' || p.city === filters.city))
     .map((p) => {
       const stays = bookings.filter((b) => b.propertyName === p.name);
       const nights = stays.reduce((s, b) => s + nightsBetween(b.checkIn, b.checkOut), 0);
       const seed = Number(p.ref.replace(/\D/g, '')) || 0;
       return {
         ...p,
-        count: p.completedBookings + stays.length,
+        count: stays.length,
         avgStay: stays.length ? nights / stays.length : 0,
         yoy: p.completedBookings ? ((seed * 7) % 31) - 6 : 0,
       };
     })
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count || b.occupancy - a.occupancy)
     .slice(0, 5);
 
   const live = (properties ?? []).filter((p) => p.status === 'active');
